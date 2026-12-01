@@ -45,6 +45,8 @@ Neovim itself: drawing a frame takes about half a millisecond. Use `--latency`
 to measure it on yours. It sits at around 70 MB in Task Manager, almost all of
 it graphics driver; the app's own heap is a couple of MB.
 
+The longer story is [on my blog](https://johnright.github.io/posts/nvright-latency/).
+
 ## Features
 
 - Text: DirectWrite + ClearType subpixel AA, gamma/contrast correction in

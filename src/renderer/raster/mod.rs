@@ -157,6 +157,7 @@ fn rasterize_swash(fonts: &mut Fonts, key: CacheKey) -> Option<RasterGlyph> {
     })
 }
 
+// alpha correction table from Direct2D/DirectWrite, via windows terminal's dwrite.hlsl (MIT)
 pub fn gamma_ratios(gamma: f32) -> [f32; 4] {
     const RATIOS: [[f32; 4]; 13] = [
         [0.0000, 0.0000, 0.0000, 0.0000], // 1.0

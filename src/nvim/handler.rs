@@ -8,7 +8,7 @@ use tokio::process::ChildStdin;
 use winit::event_loop::EventLoopProxy;
 
 use super::redraw::{RedrawEvent, parse_redraw};
-use crate::app::UserEvent;
+use crate::app::{SettingsRequest, UserEvent};
 
 pub type Writer = Compat<ChildStdin>;
 
@@ -83,15 +83,29 @@ impl Handler for RedrawHandler {
         args: Vec<Value>,
         _nvim: Neovim<Writer>,
     ) -> Result<Value, Value> {
-        if name != "nvright_image_size" {
-            return Err(format!("unknown request {name}").into());
-        }
         let arg = |i: usize| {
             args.get(i)
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string()
         };
+        let settings = match name.as_str() {
+            "nvright_image_size" => None,
+            "nvright_settings" => Some(SettingsRequest::List),
+            "nvright_set" => Some(SettingsRequest::Set {
+                name: arg(0),
+                value: arg(1),
+                distro: arg(2),
+            }),
+            _ => return Err(format!("unknown request {name}").into()),
+        };
+        if let Some(request) = settings {
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            self.proxy
+                .send_event(UserEvent::Settings(request, tx))
+                .map_err(|_| Value::from("window closed"))?;
+            return rx.await.map_err(|_| Value::from("no answer"));
+        }
         let path = crate::kitty::host_path(&arg(1), &arg(0));
         let size = tokio::task::spawn_blocking(move || crate::kitty::dimensions(&path))
             .await

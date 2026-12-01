@@ -14,6 +14,7 @@ mod nvim;
 mod preview;
 mod renderer;
 mod scrollbar;
+mod settings;
 mod snapshot;
 mod ui_img;
 mod vsync;

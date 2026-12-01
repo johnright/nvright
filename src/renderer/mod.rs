@@ -628,6 +628,38 @@ impl Renderer {
         Ok(())
     }
 
+    pub fn apply_config(&mut self, config: &Config) {
+        self.cursor_duration = Duration::from_millis(config.cursor_animation_ms);
+        self.cursor_trail = config.cursor_trail;
+        self.scroll_duration = Duration::from_millis(config.scroll_animation_ms);
+        self.floating_shadow = config.floating_shadow;
+        self.backdrop = config.backdrop;
+        self.text_fade = Duration::from_millis(config.text_fade_ms);
+        self.float_animation = Duration::from_millis(config.float_animation_ms);
+        self.text_slide = Duration::from_millis(config.text_slide_ms);
+        self.wallpaper_opacity = config.background_image_opacity;
+    }
+
+    pub fn clear_wallpaper(&mut self) {
+        if self.wallpaper.take().is_some() {
+            self.rows.clear();
+        }
+    }
+
+    pub fn monospace_families(&self) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .fonts
+            .system
+            .db()
+            .faces()
+            .filter(|f| f.monospaced)
+            .filter_map(|f| f.families.first().map(|(n, _)| n.clone()))
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        names
+    }
+
     pub fn set_wallpaper(&mut self, image: &image::RgbaImage) {
         let (w, h) = image.dimensions();
         let texture = self

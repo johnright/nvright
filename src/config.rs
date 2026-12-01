@@ -33,6 +33,7 @@ pub struct Config {
     pub preview_font: Option<String>,
     pub preview_font_size: Option<f32>,
     pub nvim: NvimLaunch,
+    pub file: Option<std::path::PathBuf>,
 }
 
 #[derive(Debug, Clone)]
@@ -93,6 +94,7 @@ impl Default for Config {
             preview_font: None,
             preview_font_size: None,
             nvim: NvimLaunch::default(),
+            file: None,
         }
     }
 }
@@ -164,6 +166,7 @@ impl Config {
         let path = explicit
             .clone()
             .or_else(|| config_dir().map(|d| d.join("config.toml")));
+        config.file = path.clone();
         if let Some(path) = path {
             match std::fs::read_to_string(&path) {
                 Ok(text) => config
@@ -257,6 +260,99 @@ impl Config {
             _ => bail!("unknown or non-boolean option: {key}"),
         }
         Ok(())
+    }
+
+    pub fn set_value(&mut self, key: &str, value: &str) -> Result<()> {
+        match key {
+            "floating-shadow" | "multigrid" | "blur" => {
+                let on = match value {
+                    "true" | "on" | "yes" | "1" => true,
+                    "false" | "off" | "no" | "0" => false,
+                    _ => bail!("{key}: expected true or false, not {value}"),
+                };
+                self.set_flag(key, on)
+            }
+            _ => self.set(key, value),
+        }
+    }
+
+    pub fn get(&self, key: &str) -> Option<String> {
+        let opt = |v: &Option<String>| v.clone().unwrap_or_default();
+        let num = |v: Option<f32>| v.map(|n| n.to_string()).unwrap_or_default();
+        Some(match key {
+            "font" => opt(&self.font),
+            "font-size" => num(self.font_size),
+            "font-weight" => self.font_weight.map(|w| w.to_string()).unwrap_or_default(),
+            "hinting" => if self.hinting { "full" } else { "none" }.into(),
+            "antialias" => match self.antialias {
+                Antialias::Subpixel => "subpixel".into(),
+                Antialias::Grayscale => "grayscale".into(),
+            },
+            "present-mode" => match self.present_mode {
+                None => String::new(),
+                Some(wgpu::PresentMode::Fifo) => "fifo".into(),
+                Some(wgpu::PresentMode::FifoRelaxed) => "fifo-relaxed".into(),
+                Some(wgpu::PresentMode::Mailbox) => "mailbox".into(),
+                Some(wgpu::PresentMode::Immediate) => "immediate".into(),
+                Some(other) => format!("{other:?}"),
+            },
+            "cursor-animation" => self.cursor_animation_ms.to_string(),
+            "cursor-trail" => self.cursor_trail.to_string(),
+            "scroll-animation" => self.scroll_animation_ms.to_string(),
+            "text-fade" => self.text_fade_ms.to_string(),
+            "text-slide" => self.text_slide_ms.to_string(),
+            "float-animation" => self.float_animation_ms.to_string(),
+            "floating-shadow" => self.floating_shadow.to_string(),
+            "backdrop" => self.backdrop.to_string(),
+            "opacity" => self.opacity.to_string(),
+            "blur" => self.blur.to_string(),
+            "background-image" => opt(&self.background_image),
+            "background-image-opacity" => self.background_image_opacity.to_string(),
+            "multigrid" => self.multigrid.to_string(),
+            "ui-img" => self.ui_img.to_string(),
+            "multicursor" => self.multicursor.to_string(),
+            "preview-width" => self.preview_width.to_string(),
+            "preview-font" => opt(&self.preview_font),
+            "preview-font-size" => num(self.preview_font_size),
+            "shell" => opt(&self.nvim.shell),
+            "nvim" => self.nvim.nvim.clone(),
+            _ => return None,
+        })
+    }
+
+    pub fn reset(&mut self, key: &str) {
+        let d = Self::default();
+        match key {
+            "font" => self.font = d.font,
+            "font-size" => self.font_size = d.font_size,
+            "font-weight" => self.font_weight = d.font_weight,
+            "hinting" => self.hinting = d.hinting,
+            "antialias" => self.antialias = d.antialias,
+            "present-mode" => self.present_mode = d.present_mode,
+            "cursor-animation" => self.cursor_animation_ms = d.cursor_animation_ms,
+            "cursor-trail" => self.cursor_trail = d.cursor_trail,
+            "scroll-animation" => self.scroll_animation_ms = d.scroll_animation_ms,
+            "text-fade" => self.text_fade_ms = d.text_fade_ms,
+            "text-slide" => self.text_slide_ms = d.text_slide_ms,
+            "float-animation" => self.float_animation_ms = d.float_animation_ms,
+            "floating-shadow" => self.floating_shadow = d.floating_shadow,
+            "backdrop" => self.backdrop = d.backdrop,
+            "opacity" => self.opacity = d.opacity,
+            "blur" => self.blur = d.blur,
+            "background-image" => self.background_image = d.background_image,
+            "background-image-opacity" => {
+                self.background_image_opacity = d.background_image_opacity
+            }
+            "multigrid" => self.multigrid = d.multigrid,
+            "ui-img" => self.ui_img = d.ui_img,
+            "multicursor" => self.multicursor = d.multicursor,
+            "preview-width" => self.preview_width = d.preview_width,
+            "preview-font" => self.preview_font = d.preview_font,
+            "preview-font-size" => self.preview_font_size = d.preview_font_size,
+            "shell" => self.nvim.shell = d.nvim.shell,
+            "nvim" => self.nvim.nvim = d.nvim.nvim,
+            _ => {}
+        }
     }
 
     fn set(&mut self, key: &str, value: &str) -> Result<()> {

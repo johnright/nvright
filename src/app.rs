@@ -53,6 +53,17 @@ pub enum UserEvent {
     JumpListRemoved(Vec<String>),
     Wallpaper(Result<image::RgbaImage, String>),
     Spawn(String),
+    Settings(SettingsRequest, tokio::sync::oneshot::Sender<rmpv::Value>),
+}
+
+#[derive(Debug)]
+pub enum SettingsRequest {
+    List,
+    Set {
+        name: String,
+        value: String,
+        distro: String,
+    },
 }
 
 pub struct App {
@@ -312,6 +323,121 @@ impl App {
             let image = image.map_err(|e| format!("{e:#}"));
             let _ = proxy.send_event(UserEvent::Wallpaper(image));
         });
+    }
+
+    fn on_settings(&mut self, request: SettingsRequest) -> rmpv::Value {
+        use crate::settings::{Kind, OPTIONS};
+        use rmpv::Value;
+        match request {
+            SettingsRequest::List => {
+                let fonts = self
+                    .renderer
+                    .as_ref()
+                    .map(Renderer::monospace_families)
+                    .unwrap_or_default();
+                let list = OPTIONS
+                    .iter()
+                    .map(|o| {
+                        let (kind, choices): (&str, Option<Vec<String>>) = match o.kind {
+                            Kind::Bool => ("bool", None),
+                            Kind::Number => ("number", None),
+                            Kind::Text => ("text", None),
+                            Kind::Path => ("path", None),
+                            Kind::Font => ("font", Some(fonts.clone())),
+                            Kind::Choice(c) => {
+                                ("choice", Some(c.iter().map(|s| s.to_string()).collect()))
+                            }
+                        };
+                        let mut map = vec![
+                            ("name".into(), o.name.into()),
+                            ("kind".into(), kind.into()),
+                            ("value".into(), self.config.get(o.name).unwrap_or_default().into()),
+                            ("live".into(), o.live.into()),
+                            ("help".into(), o.help.into()),
+                        ];
+                        if let Some(choices) = choices.filter(|c| !c.is_empty()) {
+                            let choices = choices.into_iter().map(Value::from).collect();
+                            map.push(("choices".into(), Value::Array(choices)));
+                        }
+                        Value::Map(map)
+                    })
+                    .collect();
+                Value::Array(list)
+            }
+            SettingsRequest::Set {
+                name,
+                value,
+                distro,
+            } => {
+                let (ok, msg) = match self.set_option(&name, &value, &distro) {
+                    Ok(msg) => (true, msg),
+                    Err(err) => (false, format!("{err:#}")),
+                };
+                Value::Array(vec![ok.into(), msg.into()])
+            }
+        }
+    }
+
+    fn set_option(&mut self, name: &str, value: &str, distro: &str) -> Result<String> {
+        let opt = crate::settings::find(name).with_context(|| format!("unknown option {name}"))?;
+        let value = match opt.kind {
+            crate::settings::Kind::Path => crate::settings::windows_path(distro, value),
+            _ => value.to_string(),
+        };
+        if opt.kind == crate::settings::Kind::Path
+            && !value.is_empty()
+            && !crate::wallpaper::expand(&value).is_file()
+        {
+            anyhow::bail!("{value}: no such file");
+        }
+        let mut config = self.config.clone();
+        if value.is_empty() {
+            config.reset(name);
+        } else {
+            config.set_value(name, &value)?;
+        }
+        let shown = config.get(name).unwrap_or_default();
+        if let Some(file) = &config.file {
+            let saved = if value.is_empty() { "" } else { &shown };
+            crate::settings::save(file, opt, saved)?;
+        }
+        self.config = config;
+        if !opt.live {
+            return Ok(format!("{name} = {shown}, restart nvright to apply"));
+        }
+        if let Some(renderer) = &mut self.renderer {
+            renderer.apply_config(&self.config);
+        }
+        match name {
+            "font" | "font-size" | "font-weight" | "hinting" => self.refresh_font(),
+            "background-image" => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.clear_wallpaper();
+                }
+                self.load_wallpaper();
+            }
+            "blur" if self.config.opacity >= 1.0 => {
+                return Ok(format!("{name} = {shown}, but it needs opacity < 1"));
+            }
+            "blur" => {
+                if let Some(window) = &self.window {
+                    crate::window_state::set_blur(window, self.config.blur);
+                }
+            }
+            "preview-width" if self.preview.open => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_panel(self.config.preview_width);
+                }
+                self.sync_grid_size();
+                self.refresh_preview();
+            }
+            "preview-font" | "preview-font-size" => self.refresh_preview(),
+            _ => {}
+        }
+        if let Some(window) = &self.window {
+            window.request_redraw();
+        }
+        Ok(format!("{name} = {shown}"))
     }
 
     fn font_request(&self) -> FontRequest {
@@ -1243,6 +1369,9 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             UserEvent::Wallpaper(Err(err)) => log::warn!("{err}"),
+            UserEvent::Settings(request, reply) => {
+                let _ = reply.send(self.on_settings(request));
+            }
             UserEvent::Snapshot(id) => {
                 if let (Some(renderer), Some(window)) = (&mut self.renderer, &self.window) {
                     renderer.request_snapshot(crate::snapshot::path(id));

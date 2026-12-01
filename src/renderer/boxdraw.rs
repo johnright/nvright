@@ -1,6 +1,6 @@
-//! Box drawing and block elements drawn to the cell instead of taken from the
-//! font. The font's glyphs only span its own line, so with 'linespace' they
-//! don't meet, and diagonals and ClearType fringes never line up across rows.
+//! box drawing and block elements drawn to the cell, not taken from the font. font
+//! glyphs only span their own line so with 'linespace' they don't meet, and
+//! diagonals and cleartype fringes never line up across rows
 
 use super::font::CellMetrics;
 use super::raster::{Coverage, RasterGlyph};

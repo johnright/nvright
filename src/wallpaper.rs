@@ -47,7 +47,7 @@ pub fn cover_scale((iw, ih): (u32, u32), (w, h): (u32, u32)) -> f32 {
     (w as f32 / iw as f32).max(h as f32 / ih as f32)
 }
 
-fn expand(path: &str) -> PathBuf {
+pub fn expand(path: &str) -> PathBuf {
     if let Some(rest) = path.strip_prefix('~')
         && let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))
     {

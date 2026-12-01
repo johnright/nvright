@@ -169,6 +169,9 @@ async fn install_lua(nvim: nvim_rs::Neovim<Writer>, lua: LuaFeatures) {
     if let Err(err) = nvim.exec_lua(crate::distros::LUA, vec![id.into()]).await {
         log::warn!(":NvrightNew not installed: {err}");
     }
+    if let Err(err) = nvim.exec_lua(crate::settings::LUA, vec![id.into()]).await {
+        log::warn!(":Nvright not installed: {err}");
+    }
     if let Err(err) = nvim.exec_lua(crate::jumplist::LUA, vec![id.into()]).await {
         log::warn!("recent files not tracked: {err}");
     }
