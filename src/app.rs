@@ -108,7 +108,15 @@ pub struct App {
 }
 
 const DROP: &str = r#"
-local path = ...
+local path, dir, split = ...
+if dir then
+  vim.cmd('cd ' .. vim.fn.fnameescape(path) .. ' | pwd')
+  return
+end
+if split then
+  vim.cmd.split(vim.fn.fnameescape(path))
+  return
+end
 local ext = (path:match('%.(%w+)$') or ''):lower()
 local images = { png = 1, jpg = 1, jpeg = 1, gif = 1, webp = 1, svg = 1 }
 if vim.bo.filetype ~= 'markdown' or not images[ext] then
@@ -1222,9 +1230,11 @@ impl ApplicationHandler<UserEvent> for App {
                 return;
             }
             WindowEvent::DroppedFile(path) => {
+                let dir = path.is_dir();
+                let split = ctrl_down(self.mods.ctrl);
                 let path = crate::nvim::launch::nvim_path(&self.config.nvim, &path.to_string_lossy());
                 // log::info!("dropped {path}");
-                self.send(NvimCommand::Lua(DROP.into(), vec![path.into()]));
+                self.send(NvimCommand::Lua(DROP.into(), vec![path.into(), dir.into(), split.into()]));
             }
             WindowEvent::CloseRequested => {
                 if self.nvim.send(NvimCommand::Quit).is_err() {
@@ -1431,6 +1441,17 @@ impl ApplicationHandler<UserEvent> for App {
 }
 
 const MAX_KEY_WAIT: Duration = Duration::from_millis(50);
+
+#[cfg(windows)]
+fn ctrl_down(_tracked: bool) -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL};
+    unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) < 0 }
+}
+
+#[cfg(not(windows))]
+fn ctrl_down(tracked: bool) -> bool {
+    tracked
+}
 
 const NVIM_DEFAULT_GUIFONT: &str = "Source Code Pro,DejaVu Sans Mono,Courier New,monospace";
 

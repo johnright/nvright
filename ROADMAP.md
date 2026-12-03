@@ -32,7 +32,7 @@ Nothing here is a promise, and anything that makes typing slower or text worse w
 - [x] `:Nvright` changes settings from Neovim, live, and saves them to `config.toml`
 - [ ] hollow cursor when the window isn't focused, blinking from `guicursor`
 - [ ] startup errors shown in the window (the release build has no console)
-- [ ] dropping a folder does `:cd`, Ctrl while dropping opens a split
+- [x] dropping a folder does `:cd`, Ctrl while dropping opens a split
 - [ ] a native `nvim.exe` when there is no WSL
 - [ ] Neovim on another machine over ssh
 - [ ] Windows paths as command line arguments
