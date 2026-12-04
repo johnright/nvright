@@ -61,8 +61,12 @@ Nothing here is a promise, and anything that makes typing slower or text worse w
 - [x] images from `vim.ui.img` (Neovim 0.13)
 - [x] Neovim 0.13 multicursors drawn as real cursors
 
+## Linux
+
+I wrote "not planned" here, and I meant it. Then I ran it on my laptop out of
+boredom and the window came up. Rough edges, no package yet.
+
 ## Not planned
 
-Native Linux/macOS builds (it compiles on Linux, but DirectWrite, DWM and WSL
-are the whole point). Tabs, file tree, command palette: plugins do these
+A native macOS build. Tabs, file tree, command palette: plugins do these
 better. A minimap.
