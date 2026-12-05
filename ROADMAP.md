@@ -41,7 +41,7 @@ Nothing here is a promise, and anything that makes typing slower or text worse w
 - [ ] IME candidate window and emoji panel at the cursor
 - [ ] OpenType font features: stylistic sets, character variants, ligatures off
 - [ ] title bar in the colorscheme's colors
-- [ ] `background` following the Windows light/dark mode
+- [x] `background` following the Windows light/dark mode
 - [ ] LSP and other progress on the taskbar button, red dot for errors
 - [ ] file icons drawn as images: Symbols built in, or any VS Code icon theme
 

@@ -87,7 +87,8 @@ The longer story is [on my blog](https://johnright.github.io/posts/nvright-laten
 - ext_multigrid, one grid per Neovim window. Floating windows get soft
   shadows, `winblend`/`pumblend` transparency and a dimmed backdrop when
   focused.
-- On the Windows side: native title bar and icon, Start menu shortcut, remembered
+- On the Windows side: native title bar and icon, `background` following the Windows light/dark
+  mode if you want (`system-theme`), Start menu shortcut, remembered
   window geometry (maximized too), no white flash on startup, full mouse
   support, AltGr and IME-composed text, Ctrl +/-/0 zoom, Alt+Enter to
   maximize, files dropped on the window open in Neovim (Windows paths are
@@ -161,6 +162,7 @@ Started from a WSL terminal, Neovim opens in the current folder of that distro.
 | `--backdrop <0-1>` | 0.3 | dimming behind a focused floating window |
 | `--opacity <0.1-1>` | 1 | opacity of the default background, text stays opaque |
 | `--blur` | | acrylic blur behind a translucent window (Windows 11) |
+| `--system-theme` | | set `background` from the Windows light/dark mode, and change it when Windows does |
 | `--preview-width <0.2-0.8>` | 0.45 | share of the window taken by the markdown preview |
 | `--preview-font <family>` | Segoe UI | font of the markdown preview |
 | `--preview-font-size <pt>` | the editor font size | text size of the markdown preview |

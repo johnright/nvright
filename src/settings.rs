@@ -39,6 +39,7 @@ pub const OPTIONS: &[Opt] = &[
     opt("background-image", Kind::Path, true, "image under the text, empty = none"),
     opt("background-image-opacity", Kind::Number, true, "0-1"),
     opt("blur", Kind::Bool, true, "acrylic behind the window, needs opacity < 1"),
+    opt("system-theme", Kind::Bool, true, "'background' follows the Windows light/dark mode"),
     opt("opacity", Kind::Number, false, "of the default background, 0.1-1"),
     opt("antialias", Kind::Choice(&["subpixel", "grayscale"]), false, "text antialiasing"),
     opt(

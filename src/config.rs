@@ -26,6 +26,7 @@ pub struct Config {
     pub backdrop: f32,
     pub opacity: f32,
     pub blur: bool,
+    pub system_theme: bool,
     pub background_image: Option<String>,
     pub background_image_opacity: f32,
     pub hidden: bool,
@@ -87,6 +88,7 @@ impl Default for Config {
             backdrop: 0.3,
             opacity: 1.0,
             blur: false,
+            system_theme: false,
             background_image: None,
             background_image_opacity: 0.2,
             hidden: false,
@@ -125,6 +127,7 @@ usage: nvright [options] [file...] [-- arguments for nvim]
   --backdrop <0-1>        dimming behind a focused float, 0 = off (default: 0.3)
   --opacity <0.1-1>       opacity of the default background, text stays opaque (default: 1)
   --blur                  blur what's behind the window (Windows 11 acrylic, needs opacity < 1)
+  --system-theme          set 'background' from the Windows light/dark mode, and follow it
   --background-image <path>  image under the text, scaled to cover the window
   --background-image-opacity <0-1>  how much of it shows through the background (default: 0.2)
   --hidden                for automated tests: never shown or focused, no window.toml,
@@ -224,7 +227,7 @@ impl Config {
                 "--config" => {
                     args.next();
                 }
-                "--latency" | "--no-wsl" | "--blur" | "--hidden" => {
+                "--latency" | "--no-wsl" | "--blur" | "--hidden" | "--system-theme" => {
                     self.set_flag(&arg[2..], true)?
                 }
                 "--no-multigrid" => self.multigrid = false,
@@ -256,6 +259,7 @@ impl Config {
             "ui-img" => self.ui_img = on,
             "multicursor" => self.multicursor = on,
             "blur" => self.blur = on,
+            "system-theme" => self.system_theme = on,
             "hidden" => self.hidden = on,
             _ => bail!("unknown or non-boolean option: {key}"),
         }
@@ -264,7 +268,7 @@ impl Config {
 
     pub fn set_value(&mut self, key: &str, value: &str) -> Result<()> {
         match key {
-            "floating-shadow" | "multigrid" | "blur" => {
+            "floating-shadow" | "multigrid" | "blur" | "system-theme" => {
                 let on = match value {
                     "true" | "on" | "yes" | "1" => true,
                     "false" | "off" | "no" | "0" => false,
@@ -306,6 +310,7 @@ impl Config {
             "backdrop" => self.backdrop.to_string(),
             "opacity" => self.opacity.to_string(),
             "blur" => self.blur.to_string(),
+            "system-theme" => self.system_theme.to_string(),
             "background-image" => opt(&self.background_image),
             "background-image-opacity" => self.background_image_opacity.to_string(),
             "multigrid" => self.multigrid.to_string(),
@@ -339,6 +344,7 @@ impl Config {
             "backdrop" => self.backdrop = d.backdrop,
             "opacity" => self.opacity = d.opacity,
             "blur" => self.blur = d.blur,
+            "system-theme" => self.system_theme = d.system_theme,
             "background-image" => self.background_image = d.background_image,
             "background-image-opacity" => {
                 self.background_image_opacity = d.background_image_opacity

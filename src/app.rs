@@ -105,6 +105,7 @@ pub struct App {
     preview: Preview,
     kitty: Kitty,
     cell_sent: Option<(f32, f32)>,
+    background_sent: Option<&'static str>,
 }
 
 const DROP: &str = r#"
@@ -207,6 +208,7 @@ impl App {
             preview,
             kitty,
             cell_sent: None,
+            background_sent: None,
         }
     }
 
@@ -431,6 +433,10 @@ impl App {
                 if let Some(window) = &self.window {
                     crate::window_state::set_blur(window, self.config.blur);
                 }
+            }
+            "system-theme" => {
+                self.background_sent = None;
+                self.sync_background();
             }
             "preview-width" if self.preview.open => {
                 if let Some(renderer) = &mut self.renderer {
@@ -714,6 +720,7 @@ impl App {
         self.refresh_font();
         self.sync_cell_size();
         self.refresh_preview();
+        self.sync_background();
         if let Some(window) = &self.window {
             if let Some(title) = self.state.title.take() {
                 window.set_title(if title.is_empty() {
@@ -724,6 +731,26 @@ impl App {
             }
             window.request_redraw();
         }
+    }
+
+    fn sync_background(&mut self) {
+        let Some(window) = &self.window else { return };
+        if !self.config.system_theme {
+            return;
+        }
+        let bg = match window.theme() {
+            Some(winit::window::Theme::Light) => "light",
+            _ => "dark",
+        };
+        if self.background_sent == Some(bg) {
+            return;
+        }
+        log::info!("system theme: background={bg}");
+        self.background_sent = Some(bg);
+        self.send(NvimCommand::Lua(
+            "local bg = ... if vim.o.background ~= bg then vim.o.background = bg end".into(),
+            vec![bg.into()],
+        ));
     }
 
     fn dump_dirty_rows(&self) {
@@ -1222,6 +1249,11 @@ impl ApplicationHandler<UserEvent> for App {
                 self.on_wheel(*delta);
                 return;
             }
+            WindowEvent::ThemeChanged(_) => {
+                self.background_sent = None;
+                self.sync_background();
+                return;
+            }
             WindowEvent::Focused(gained) => {
                 self.send(NvimCommand::Focus(*gained));
                 if *gained && let Some(window) = &self.window {
@@ -1347,6 +1379,7 @@ impl ApplicationHandler<UserEvent> for App {
                 self.state = EditorState::default();
                 self.preview.reset();
                 self.cell_sent = None;
+                self.background_sent = None;
                 if let Some(renderer) = &mut self.renderer {
                     renderer.forget_images(None);
                     renderer.reset_animations();
