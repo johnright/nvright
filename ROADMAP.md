@@ -57,7 +57,7 @@ Nothing here is a promise, and anything that makes typing slower or text worse w
 - [x] ext_multigrid with shadows under floats, `winblend`, backdrop
 - [x] markdown preview with images, tables, highlighted code
 - [x] translucent window with acrylic blur
-- [x] `:restart`
+- [x] `:restart`, `:connect`
 - [x] images from `vim.ui.img` (Neovim 0.13)
 - [x] Neovim 0.13 multicursors drawn as real cursors
 

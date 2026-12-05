@@ -91,6 +91,7 @@ pub enum RedrawEvent {
     },
     SetTitle(String),
     Restart(String),
+    Connect(String),
     Flush,
     Unhandled(String),
 }
@@ -305,6 +306,7 @@ fn parse_event(name: &str, tuple: Value) -> Result<RedrawEvent> {
         }
         "flush" => RedrawEvent::Flush,
         "restart" => RedrawEvent::Restart(a.string()?),
+        "connect" => RedrawEvent::Connect(a.string()?),
         other => RedrawEvent::Unhandled(other.to_string()),
     })
 }
@@ -530,6 +532,7 @@ impl RedrawEvent {
             RedrawEvent::MsgSetPos { .. } => "msg_set_pos",
             RedrawEvent::Flush => "flush",
             RedrawEvent::Restart(_) => "restart",
+            RedrawEvent::Connect(_) => "connect",
             RedrawEvent::Unhandled(name) => name,
         }
     }

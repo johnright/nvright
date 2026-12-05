@@ -5,6 +5,7 @@ use async_trait::async_trait;
 use nvim_rs::compat::tokio::Compat;
 use nvim_rs::{Handler, Neovim, Value};
 use tokio::process::ChildStdin;
+use tokio::sync::Notify;
 use winit::event_loop::EventLoopProxy;
 
 use super::redraw::{RedrawEvent, parse_redraw};
@@ -12,27 +13,35 @@ use crate::app::{SettingsRequest, UserEvent};
 
 pub type Writer = Compat<ChildStdin>;
 
+pub enum NextServer {
+    Restarted(String),
+    Other(String),
+}
+
 #[derive(Clone)]
 pub struct RedrawHandler {
     pending: Arc<Mutex<Vec<RedrawEvent>>>,
     proxy: EventLoopProxy<UserEvent>,
     started: Instant,
     first_flush: Arc<std::sync::Once>,
-    restart: Arc<Mutex<Option<String>>>,
+    next: Arc<Mutex<Option<NextServer>>>,
+    moved: Arc<Notify>,
 }
 
 impl RedrawHandler {
     pub fn new(
         proxy: EventLoopProxy<UserEvent>,
         started: Instant,
-        restart: Arc<Mutex<Option<String>>>,
+        next: Arc<Mutex<Option<NextServer>>>,
+        moved: Arc<Notify>,
     ) -> Self {
         Self {
             pending: Arc::default(),
             proxy,
             started,
             first_flush: Arc::new(std::sync::Once::new()),
-            restart,
+            next,
+            moved,
         }
     }
 
@@ -41,9 +50,17 @@ impl RedrawHandler {
         let mut scan_from = pending.len();
         parse_redraw(args, &mut pending);
         for event in &pending[scan_from..] {
-            if let RedrawEvent::Restart(addr) = event {
-                log::info!(":restart: new server at {addr}");
-                *self.restart.lock().unwrap() = Some(addr.clone());
+            match event {
+                RedrawEvent::Restart(addr) => {
+                    log::info!(":restart: new server at {addr}");
+                    *self.next.lock().unwrap() = Some(NextServer::Restarted(addr.clone()));
+                }
+                RedrawEvent::Connect(addr) => {
+                    log::info!(":connect: moving to {addr}");
+                    *self.next.lock().unwrap() = Some(NextServer::Other(addr.clone()));
+                    self.moved.notify_one();
+                }
+                _ => {}
             }
         }
 

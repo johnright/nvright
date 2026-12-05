@@ -6,10 +6,11 @@ use nvim_rs::UiAttachOptions;
 use nvim_rs::create::tokio::new_child_cmd;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::ChildStderr;
+use tokio::sync::Notify;
 use tokio::sync::mpsc::UnboundedReceiver;
 use winit::event_loop::EventLoopProxy;
 
-use super::handler::{RedrawHandler, Writer};
+use super::handler::{NextServer, RedrawHandler, Writer};
 use super::launch;
 use super::{NvimCommand, coalesce};
 use crate::app::UserEvent;
@@ -43,10 +44,13 @@ async fn session(
     let mut cmd = launch::command(launch);
     let mut size = (cols, rows);
     let mut restarted = false;
+    let mut reattached = false;
+    let mut left_behind = Vec::new();
     loop {
         log::info!("starting: {:?}", cmd.as_std());
-        let restart = Arc::new(Mutex::new(None));
-        let handler = RedrawHandler::new(proxy.clone(), started, restart.clone());
+        let next = Arc::new(Mutex::new(None));
+        let moved = Arc::new(Notify::new());
+        let handler = RedrawHandler::new(proxy.clone(), started, next.clone(), moved.clone());
         let (nvim, mut io, mut child) = new_child_cmd(&mut cmd, handler)
             .await
             .with_context(|| format!("cannot start {:?}", cmd.as_std().get_program()))?;
@@ -56,9 +60,12 @@ async fn session(
         }
 
         let mut opts = UiAttachOptions::new();
-        opts.set_rgb(true)
-            .set_linegrid_external(true)
-            .set_multigrid_external(multigrid);
+        opts.set_rgb(true).set_linegrid_external(true);
+        if reattached && multigrid {
+            let _ = nvim.ui_attach(size.0 as i64, size.1 as i64, &opts).await;
+            let _ = nvim.ui_detach().await;
+        }
+        opts.set_multigrid_external(multigrid);
         nvim.ui_attach(size.0 as i64, size.1 as i64, &opts)
             .await
             .context("nvim_ui_attach failed")?;
@@ -68,28 +75,49 @@ async fn session(
             log::warn!(":restart: cannot tie the server to the window: {err}");
         }
 
+        if reattached && multigrid {
+            let resend = "silent! noautocmd -tab split | noautocmd tabclose";
+            if let Err(err) = nvim.command(resend).await {
+                log::debug!(":connect: {err}");
+            }
+        }
+
         let io_result = {
             let commands_done = command_loop(nvim.clone(), &mut commands, &mut size);
             tokio::pin!(commands_done);
             tokio::select! {
-                result = &mut io => result,
-                () = &mut commands_done => (&mut io).await,
+                result = &mut io => Some(result),
+                () = &mut commands_done => Some((&mut io).await),
+                () = moved.notified() => None,
             }
         };
         drop(nvim);
+        let next = next.lock().unwrap().take();
+        let connect = matches!(next, Some(NextServer::Other(_)));
         match io_result {
-            Ok(Ok(())) => {}
-            Ok(Err(err)) if err.is_channel_closed() => {}
-            Ok(Err(err)) => log::warn!("RPC loop ended with an error: {err}"),
-            Err(err) => log::warn!("RPC task aborted: {err}"),
+            Some(Ok(Ok(()))) => {}
+            Some(Ok(Err(err))) if err.is_channel_closed() => {}
+            Some(Ok(Err(err))) => log::warn!("RPC loop ended with an error: {err}"),
+            Some(Err(err)) => log::warn!("RPC task aborted: {err}"),
+            None => io.abort(),
         }
-        let status = child.wait().await.context("waiting for the nvim process")?;
-        let Some(addr) = restart.lock().unwrap().take() else {
-            return Ok(format!("nvim exited ({status})"));
+        let addr = match next {
+            Some(NextServer::Other(addr)) => {
+                left_behind.push(child);
+                addr
+            }
+            Some(NextServer::Restarted(addr)) => {
+                child.wait().await.context("waiting for the nvim process")?;
+                addr
+            }
+            None => {
+                let status = child.wait().await.context("waiting for the nvim process")?;
+                return Ok(format!("nvim exited ({status})"));
+            }
         };
-        cmd = launch::bridge_command(launch, &addr)
-            .context(":restart: cannot write the bridge script")?;
-        restarted = true;
+        cmd = launch::bridge_command(launch, &addr).context("cannot write the bridge script")?;
+        restarted = !connect;
+        reattached = connect;
         let _ = proxy.send_event(UserEvent::NvimRestarted);
     }
 }
@@ -115,19 +143,23 @@ vim.api.nvim_create_autocmd('UILeave', {
 const WHEEL: &str = r#"
 local chan = ...
 local busy = false
+local again = _G.nvright_mousescroll
 local function sync()
   if busy then
     return
   end
-  local s = vim.o.mousescroll
+  local s = again or vim.o.mousescroll
+  again = nil
+  _G.nvright_mousescroll = s
   local ver = tonumber(s:match('ver:(%d+)')) or 3
   local hor = tonumber(s:match('hor:(%d+)')) or 6
-  vim.rpcnotify(chan, 'nvright_wheel', ver, hor)
+  pcall(vim.rpcnotify, chan, 'nvright_wheel', ver, hor)
   busy = true
   vim.o.mousescroll = 'ver:1,hor:1'
   busy = false
 end
 vim.api.nvim_create_autocmd('OptionSet', {
+  group = vim.api.nvim_create_augroup('nvright_wheel', {}),
   pattern = 'mousescroll',
   desc = 'nvright: wheel multiplier',
   callback = sync,

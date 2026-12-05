@@ -1341,7 +1341,6 @@ impl ApplicationHandler<UserEvent> for App {
             }
             UserEvent::NvimExited(Err(err)) => self.fail(event_loop, anyhow::anyhow!(err)),
             UserEvent::NvimRestarted => {
-                log::info!(":restart: attached to the new server");
                 for img in self.state.ui_images.values() {
                     self.kitty.forget(img.key);
                 }
