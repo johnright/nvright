@@ -666,6 +666,10 @@ impl App {
                 crate::clipboard::SAVE_IMAGE.into(),
                 vec![rmpv::Value::Binary(png)],
             )),
+            None if cfg!(not(windows)) => {
+                self.hide_pointer();
+                self.send(NvimCommand::Lua(crate::clipboard::FROM_NVIM.into(), vec![]));
+            }
             None => log::debug!("nothing to paste"),
         }
     }
@@ -1115,7 +1119,10 @@ impl App {
                 x as f64 * self.wheel_lines.0,
                 y as f64 * self.wheel_lines.1,
             ),
-            MouseScrollDelta::PixelDelta(p) => (p.x / cell_w as f64, p.y / cell_h as f64),
+            MouseScrollDelta::PixelDelta(p) => {
+                let speed = self.config.touchpad_speed as f64;
+                (p.x * speed / cell_w as f64, p.y * speed / cell_h as f64)
+            }
         };
         self.scroll_accum.0 += dx;
         self.scroll_accum.1 += dy;
@@ -1539,5 +1546,10 @@ fn with_icon(attrs: winit::window::WindowAttributes) -> winit::window::WindowAtt
 
 #[cfg(not(windows))]
 fn with_icon(attrs: winit::window::WindowAttributes) -> winit::window::WindowAttributes {
+    #[cfg(target_os = "linux")]
+    let attrs = {
+        use winit::platform::wayland::WindowAttributesExtWayland;
+        attrs.with_name("nvright", "nvright")
+    };
     attrs
 }

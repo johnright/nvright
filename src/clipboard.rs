@@ -101,6 +101,8 @@ pub fn read() -> Option<Clip> {
     None
 }
 
+pub const FROM_NVIM: &str = "vim.api.nvim_paste(vim.fn.getreg('+'), true, -1)";
+
 #[cfg_attr(not(windows), allow(dead_code))]
 fn dib_to_png(dib: &[u8]) -> Result<Vec<u8>, String> {
     let u32_at = |i: usize| dib.get(i..i + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));

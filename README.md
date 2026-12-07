@@ -160,6 +160,7 @@ Started from a WSL terminal, Neovim opens in the current folder of that distro.
 | `--text-slide <ms>` | 0 | slide of the text after the cursor when typing mid-line |
 | `--float-animation <ms>` | 100 | floats fade in and rise a few pixels, 0 = off |
 | `--backdrop <0-1>` | 0.3 | dimming behind a focused floating window |
+| `--touchpad-speed <n>` | 3.5 | lines scrolled per cell height of finger travel, where the touchpad scrolls in pixels (Linux) |
 | `--opacity <0.1-1>` | 1 | opacity of the default background, text stays opaque |
 | `--blur` | | acrylic blur behind a translucent window (Windows 11) |
 | `--system-theme` | | set `background` from the Windows light/dark mode, and change it when Windows does |

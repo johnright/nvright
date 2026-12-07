@@ -36,6 +36,7 @@ pub const OPTIONS: &[Opt] = &[
     opt("float-animation", Kind::Number, true, "floats fading in, ms"),
     opt("floating-shadow", Kind::Bool, true, "shadow under floats"),
     opt("backdrop", Kind::Number, true, "dimming behind a focused float, 0-1"),
+    opt("touchpad-speed", Kind::Number, true, "pixel scrolling (Linux), lines per cell of travel"),
     opt("background-image", Kind::Path, true, "image under the text, empty = none"),
     opt("background-image-opacity", Kind::Number, true, "0-1"),
     opt("blur", Kind::Bool, true, "acrylic behind the window, needs opacity < 1"),

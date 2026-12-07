@@ -28,13 +28,17 @@ impl Gpu {
         } else if cfg!(windows) {
             &[wgpu::Backends::VULKAN, wgpu::Backends::DX12]
         } else {
-            &[wgpu::Backends::PRIMARY]
+            &[wgpu::Backends::PRIMARY, wgpu::Backends::GL]
         };
         let size = window.inner_size();
         let (surface, adapter) = candidates
             .iter()
             .find_map(|&backends| {
-                let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+                let mut desc = if cfg!(windows) {
+                    wgpu::InstanceDescriptor::new_without_display_handle()
+                } else {
+                    wgpu::InstanceDescriptor::new_with_display_handle(Box::new(window.clone()))
+                };
                 desc.backends = backends;
                 if transparent {
                     desc.backend_options.dx12.presentation_system =

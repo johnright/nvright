@@ -24,6 +24,7 @@ pub struct Config {
     pub ui_img: bool,
     pub multicursor: bool,
     pub backdrop: f32,
+    pub touchpad_speed: f32,
     pub opacity: f32,
     pub blur: bool,
     pub system_theme: bool,
@@ -86,6 +87,7 @@ impl Default for Config {
             ui_img: true,
             multicursor: true,
             backdrop: 0.3,
+            touchpad_speed: 3.5,
             opacity: 1.0,
             blur: false,
             system_theme: false,
@@ -125,6 +127,8 @@ usage: nvright [options] [file...] [-- arguments for nvim]
   --no-ui-img             leave vim.ui.img alone (Neovim 0.13+), images from it won't show
   --no-multicursor        leave Neovim 0.13 multicursors as highlighted cells
   --backdrop <0-1>        dimming behind a focused float, 0 = off (default: 0.3)
+  --touchpad-speed <n>    lines per cell height of finger travel, where the touchpad
+                          scrolls in pixels (Linux) (default: 3.5)
   --opacity <0.1-1>       opacity of the default background, text stays opaque (default: 1)
   --blur                  blur what's behind the window (Windows 11 acrylic, needs opacity < 1)
   --system-theme          set 'background' from the Windows light/dark mode, and follow it
@@ -308,6 +312,7 @@ impl Config {
             "float-animation" => self.float_animation_ms.to_string(),
             "floating-shadow" => self.floating_shadow.to_string(),
             "backdrop" => self.backdrop.to_string(),
+            "touchpad-speed" => self.touchpad_speed.to_string(),
             "opacity" => self.opacity.to_string(),
             "blur" => self.blur.to_string(),
             "system-theme" => self.system_theme.to_string(),
@@ -342,6 +347,7 @@ impl Config {
             "float-animation" => self.float_animation_ms = d.float_animation_ms,
             "floating-shadow" => self.floating_shadow = d.floating_shadow,
             "backdrop" => self.backdrop = d.backdrop,
+            "touchpad-speed" => self.touchpad_speed = d.touchpad_speed,
             "opacity" => self.opacity = d.opacity,
             "blur" => self.blur = d.blur,
             "system-theme" => self.system_theme = d.system_theme,
@@ -403,6 +409,13 @@ impl Config {
             "text-fade" => self.text_fade_ms = parse_ms(value)?,
             "float-animation" => self.float_animation_ms = parse_ms(value)?,
             "text-slide" => self.text_slide_ms = parse_ms(value)?,
+            "touchpad-speed" => {
+                self.touchpad_speed = value
+                    .parse()
+                    .ok()
+                    .filter(|s: &f32| (0.1..=20.0).contains(s))
+                    .with_context(|| format!("invalid touchpad speed: {value} (0.1-20)"))?;
+            }
             "backdrop" => {
                 self.backdrop = value
                     .parse()
