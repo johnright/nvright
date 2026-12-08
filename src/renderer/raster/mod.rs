@@ -1,7 +1,7 @@
 #[cfg(windows)]
 mod dwrite;
 
-use cosmic_text::{CacheKey, SwashContent};
+use cosmic_text::{CacheKey, SwashContent, SwashImage};
 
 use super::font::Fonts;
 
@@ -37,7 +37,8 @@ pub enum Antialias {
 pub struct Rasterizer {
     #[cfg(windows)]
     dwrite: Option<dwrite::DWrite>,
-    #[cfg_attr(not(windows), allow(dead_code))]
+    #[cfg(not(windows))]
+    scale: swash::scale::ScaleContext,
     subpixel: bool,
     params: TextParams,
 }
@@ -102,9 +103,15 @@ impl Rasterizer {
     }
 
     #[cfg(not(windows))]
-    pub fn new(_wanted: Antialias, _dual_source: bool) -> Self {
+    pub fn new(wanted: Antialias, dual_source: bool) -> Self {
+        let subpixel = wanted == Antialias::Subpixel && dual_source;
+        log::info!(
+            "text antialiasing: {}",
+            if subpixel { "subpixel" } else { "grayscale" }
+        );
         Self {
-            subpixel: false,
+            scale: swash::scale::ScaleContext::new(),
+            subpixel,
             params: default_params(),
         }
     }
@@ -125,12 +132,49 @@ impl Rasterizer {
                 ),
             }
         }
-        rasterize_swash(fonts, key)
+        #[cfg(not(windows))]
+        if self.subpixel {
+            return glyph(subpixel_image(&mut self.scale, &mut fonts.system, key)?);
+        }
+        glyph(fonts.swash.get_image_uncached(&mut fonts.system, key)?)
     }
 }
 
-fn rasterize_swash(fonts: &mut Fonts, key: CacheKey) -> Option<RasterGlyph> {
-    let image = fonts.swash.get_image_uncached(&mut fonts.system, key)?;
+#[cfg(not(windows))]
+fn subpixel_image(
+    scale: &mut swash::scale::ScaleContext,
+    fonts: &mut cosmic_text::FontSystem,
+    key: CacheKey,
+) -> Option<SwashImage> {
+    use cosmic_text::{Angle, CacheKeyFlags, Transform};
+    use swash::scale::{Render, Source, StrikeWith};
+    use swash::zeno::{Format, Vector};
+
+    let font = fonts.get_font(key.font_id, key.font_weight)?;
+    let face = font.as_swash();
+    let wght = swash::Tag::from_be_bytes(*b"wght");
+    let mut builder = scale
+        .builder(face)
+        .size(f32::from_bits(key.font_size_bits))
+        .hint(!key.flags.contains(CacheKeyFlags::DISABLE_HINTING));
+    if let Some(axis) = face.variations().find_by_tag(wght) {
+        let weight = f32::from(key.font_weight.0).clamp(axis.min_value(), axis.max_value());
+        builder = builder.normalized_coords(face.variations().normalized_coords([(wght, weight)]));
+    }
+    let mut scaler = builder.build();
+    let italic = key.flags.contains(CacheKeyFlags::FAKE_ITALIC);
+    Render::new(&[
+        Source::ColorOutline(0),
+        Source::ColorBitmap(StrikeWith::BestFit),
+        Source::Outline,
+    ])
+    .format(Format::Subpixel)
+    .offset(Vector::new(key.x_bin.as_float(), key.y_bin.as_float()))
+    .transform(italic.then(|| Transform::skew(Angle::from_degrees(14.0), Angle::from_degrees(0.0))))
+    .render(&mut scaler, key.glyph_id)
+}
+
+fn glyph(image: SwashImage) -> Option<RasterGlyph> {
     let (width, height) = (image.placement.width, image.placement.height);
     if width == 0 || height == 0 {
         return None;
@@ -144,7 +188,16 @@ fn rasterize_swash(fonts: &mut Fonts, key: CacheKey) -> Option<RasterGlyph> {
                 .flat_map(|&a| [255, 255, 255, a])
                 .collect(),
         ),
-        SwashContent::SubpixelMask => (Coverage::Subpixel, image.data),
+        SwashContent::SubpixelMask => (
+            Coverage::Subpixel,
+            image
+                .data
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(|&[r, g, b, _]| [r, g, b, r.max(g).max(b)])
+                .collect(),
+        ),
         SwashContent::Color => (Coverage::Color, image.data),
     };
     Some(RasterGlyph {

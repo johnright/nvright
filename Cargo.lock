@@ -1427,6 +1427,7 @@ dependencies = [
  "pulldown-cmark",
  "resvg",
  "rmpv",
+ "swash",
  "tokio",
  "toml",
  "wgpu",

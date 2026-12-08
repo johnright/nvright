@@ -1,0 +1,50 @@
+pkgname=nvright-git
+pkgver=0.4.0
+pkgrel=1
+pkgdesc="Low-latency Neovim GUI"
+arch=('x86_64')
+url="https://github.com/johnright/nvright"
+license=('MIT')
+depends=('gcc-libs' 'glibc' 'libxkbcommon' 'wayland' 'vulkan-icd-loader')
+makedepends=('cargo' 'git')
+optdepends=('neovim: or point nvright at your own with --nvim'
+            'libx11: X11 session'
+            'libxcursor: X11 session'
+            'libxi: X11 session'
+            'libxkbcommon-x11: X11 session')
+provides=('nvright')
+conflicts=('nvright')
+options=('!lto')
+source=("nvright::git+https://github.com/johnright/nvright.git"
+        'nvright.desktop')
+sha256sums=('SKIP'
+            '3bad5ae5176824de31e4e32b4f8ab3ac86cf493c70a2be62f9860b3e2a5f7670')
+
+pkgver() {
+  cd nvright
+  printf '%s.r%s.g%s' "$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" \
+    "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+  cd nvright
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd nvright
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release
+}
+
+package() {
+  cd nvright
+  install -Dm755 target/release/nvright "$pkgdir/usr/bin/nvright"
+  install -Dm644 "$srcdir/nvright.desktop" "$pkgdir/usr/share/applications/nvright.desktop"
+  install -Dm644 assets/icon-256.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/nvright.png"
+  install -Dm644 assets/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/nvright.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  if [ -f assets/symbols.LICENSE ]; then
+    install -Dm644 assets/symbols.LICENSE "$pkgdir/usr/share/licenses/$pkgname/symbols.LICENSE"
+  fi
+}
