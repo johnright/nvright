@@ -33,7 +33,7 @@ Nothing here is a promise, and anything that makes typing slower or text worse w
 - [ ] hollow cursor when the window isn't focused, blinking from `guicursor`
 - [ ] startup errors shown in the window (the release build has no console)
 - [x] dropping a folder does `:cd`, Ctrl while dropping opens a split
-- [ ] a native `nvim.exe` when there is no WSL
+- [x] a native `nvim.exe` when there is no WSL
 - [ ] Neovim on another machine over ssh
 - [ ] Windows paths as command line arguments
 - [ ] "Open with nvright" in the Explorer menus of files and folders (`nvright --register`)
@@ -44,6 +44,11 @@ Nothing here is a promise, and anything that makes typing slower or text worse w
 - [x] `background` following the Windows light/dark mode
 - [ ] LSP and other progress on the taskbar button, red dot for errors
 - [ ] file icons drawn as images: Symbols built in, or any VS Code icon theme
+- [ ] real fullscreen, no title bar and no taskbar
+- [ ] the splits without the cursor dimmed a little
+- [ ] the selected lines copied as an image
+- [ ] something to see where the cursor lands after a jump
+- [ ] the taskbar button flashing when a long terminal job ends in the background
 
 ## Maybe
 

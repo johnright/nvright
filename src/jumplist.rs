@@ -17,21 +17,31 @@ pub struct Entry {
 impl Entry {
     fn args(&self, dir: bool) -> String {
         let mut args = String::new();
-        if !self.distro.is_empty() {
+        if self.distro.is_empty() {
+            args.push_str("--no-wsl ");
+        } else {
             args.push_str(&format!("--distro \"{}\" ", self.distro));
         }
         if dir {
-            args.push_str(&format!("--cwd \"{}\"", self.path));
+            args.push_str(&format!("--cwd {}", quote(&self.path)));
         } else {
-            args.push_str(&format!("--cwd \"{}\" \"{}\"", self.cwd, self.path));
+            args.push_str(&format!("--cwd {} {}", quote(&self.cwd), quote(&self.path)));
         }
         args
     }
 
     #[cfg_attr(not(windows), allow(dead_code))]
     fn name(&self) -> &str {
-        let p = self.path.trim_end_matches('/');
-        p.rsplit('/').next().filter(|n| !n.is_empty()).unwrap_or(p)
+        let p = self.path.trim_end_matches(['/', '\\']);
+        p.rsplit(['/', '\\']).next().filter(|n| !n.is_empty()).unwrap_or(p)
+    }
+}
+
+fn quote(arg: &str) -> String {
+    if arg.ends_with('\\') {
+        format!("\"{arg}\\\"")
+    } else {
+        format!("\"{arg}\"")
     }
 }
 
@@ -313,6 +323,13 @@ mod tests {
             "--distro \"arch\" --cwd \"/home/me/proj\" \"/home/me/my proj/a.rs\""
         );
         assert_eq!(r.dirs[0].name(), "proj");
+        let native = Entry {
+            path: r"C:\proj\a.rs".into(),
+            cwd: r"C:\".into(),
+            distro: String::new(),
+        };
+        assert_eq!(native.args(false), r#"--no-wsl --cwd "C:\\" "C:\proj\a.rs""#);
+        assert_eq!(native.name(), "a.rs");
         assert!(r.forget(&[r.dirs[0].args(true)]));
         assert!(r.dirs.is_empty());
     }

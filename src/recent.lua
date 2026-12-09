@@ -2,8 +2,14 @@ local chan = ...
 local distro = vim.env.WSL_DISTRO_NAME or ''
 local home = vim.uv.os_homedir()
 
+local tmp = vim.env.TEMP and (vim.env.TEMP:gsub('\\', '/')):lower()
+
 local function skip(path)
-  return path == '' or path == home or path:find('^/tmp/') or path:find('/%.git/')
+  local p = (path:gsub('\\', '/'))
+  if tmp and p:lower():find(tmp, 1, true) == 1 then
+    return true
+  end
+  return p == '' or path == home or p:find('^/tmp/') or p:find('/%.git/')
 end
 
 local function send(kind, path)

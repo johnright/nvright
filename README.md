@@ -104,7 +104,8 @@ The longer story is [on my blog](https://johnright.github.io/posts/nvright-laten
 
 - Windows 10/11 with a Vulkan or DX12 GPU.
 - WSL with Neovim 0.12.5 or newer installed in the distro (tested with 0.12.6
-  and the 0.13 nightly).
+  and the 0.13 nightly). Without WSL it runs the `nvim.exe` on the `PATH`
+  instead, see [Without WSL](#without-wsl).
 - A Nerd Font if your config uses icons.
 
 ## Building
@@ -178,7 +179,7 @@ Started from a WSL terminal, Neovim opens in the current folder of that distro.
 | `--distro <name>`, `--cwd <path>` | from the current directory | where to start Neovim |
 | `--nvim <path>`, `--wsl <path>` | `nvim`, `wsl.exe` | executables |
 | `--shell <path>` | | start Neovim through a login shell (for its `PATH`) |
-| `--no-wsl` | | run `nvim` directly, without WSL |
+| `--no-wsl` | when there is no WSL distro | run `nvim` directly, without WSL |
 | `--config <path>` | see below | configuration file |
 
 ### Configuration file
@@ -221,6 +222,14 @@ require('snacks').setup {
   image = { enabled = vim.g.nvright ~= nil, doc = { enabled = false } },
 }
 ```
+
+### Without WSL
+
+If WSL has no distro installed, or `nvim` is set to a Windows path
+(`nvim = 'C:\Program Files\Neovim\bin\nvim.exe'`), nvright starts that
+Neovim directly. `--no-wsl` forces it, `--distro <name>` goes back to WSL.
+The preview, images, drag and drop and the jump list work the same, with
+Windows paths.
 
 ### Shortcuts
 

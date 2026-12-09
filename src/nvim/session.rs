@@ -53,7 +53,14 @@ async fn session(
         let handler = RedrawHandler::new(proxy.clone(), started, next.clone(), moved.clone());
         let (nvim, mut io, mut child) = new_child_cmd(&mut cmd, handler)
             .await
-            .with_context(|| format!("cannot start {:?}", cmd.as_std().get_program()))?;
+            .with_context(|| {
+                let program = cmd.as_std().get_program();
+                if launch.no_wsl {
+                    format!("cannot start {program:?}, is Neovim installed and on the PATH? (`nvim` in config.toml takes a full path)")
+                } else {
+                    format!("cannot start {program:?}")
+                }
+            })?;
         launch::bind_to_parent(&child);
         if let Some(stderr) = child.stderr.take() {
             tokio::spawn(forward_stderr(stderr));

@@ -30,9 +30,18 @@ fn native_command(launch: &NvimLaunch) -> Command {
     let mut cmd = Command::new(program(launch));
     nvim_args(&mut cmd, launch);
     if let Some(cwd) = &launch.cwd {
-        cmd.current_dir(cwd);
+        cmd.current_dir(expand_home(cwd));
     }
     cmd
+}
+
+fn expand_home(path: &str) -> std::path::PathBuf {
+    match (path.strip_prefix('~'), std::env::home_dir()) {
+        (Some(rest), Some(home)) if rest.is_empty() || rest.starts_with(['/', '\\']) => {
+            home.join(rest.trim_start_matches(['/', '\\']))
+        }
+        _ => path.into(),
+    }
 }
 
 fn program(launch: &NvimLaunch) -> &str {

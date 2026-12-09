@@ -145,7 +145,8 @@ usage: nvright [options] [file...] [-- arguments for nvim]
   --distro <name>         WSL distro (default: from the current directory)
   --cwd <path>            working directory (default: from the current directory)
   --shell <path>          start nvim through this login shell (e.g. /bin/zsh)
-  --no-wsl                start nvim directly, without wsl.exe
+  --no-wsl                start nvim directly, without wsl.exe (the default when
+                          WSL has no distro or --nvim is a Windows path)
   --config <path>         configuration file (default: see below)
   -h, --help              show this message
 
@@ -186,6 +187,11 @@ impl Config {
             }
         }
         config.apply_args(args)?;
+        if cfg!(windows) {
+            config.nvim.no_wsl = config
+                .nvim
+                .native(|| !crate::distros::installed().is_empty());
+        }
         if cfg!(windows) && !config.nvim.no_wsl {
             config.nvim.infer_wsl_location();
         } else if cfg!(windows) && config.nvim.shell.as_deref().is_some_and(|s| s.starts_with('/')) {
@@ -493,7 +499,22 @@ pub fn parse_weight(value: &str) -> Result<u16> {
         .with_context(|| format!("invalid weight: {value} (100-900)"))
 }
 
+fn windows_exe(path: &str) -> bool {
+    let drive = matches!(path.as_bytes(), [d, b':', b'\\' | b'/', ..] if d.is_ascii_alphabetic());
+    drive || path.to_ascii_lowercase().ends_with(".exe")
+}
+
 impl NvimLaunch {
+    fn native(&self, has_distros: impl FnOnce() -> bool) -> bool {
+        if self.no_wsl {
+            return true;
+        }
+        if self.distro.is_some() {
+            return false;
+        }
+        windows_exe(&self.nvim) || !has_distros()
+    }
+
     fn infer_wsl_location(&mut self) {
         let Ok(dir) = std::env::current_dir() else {
             return;
@@ -562,6 +583,22 @@ mod tests {
         assert_eq!(c.nvim.args, ["-u", "x.lua", "file.rs"]);
         assert!(c.apply_file("pippo = 1").is_err());
         assert!(c.apply_file("font-weight = 50").is_err());
+    }
+
+    #[test]
+    fn native_when_wsl_is_not_an_option() {
+        let mut launch = NvimLaunch::default();
+        assert!(!launch.native(|| true));
+        assert!(launch.native(|| false));
+        launch.nvim = r"C:\Program Files\Neovim\bin\nvim.exe".into();
+        assert!(launch.native(|| true));
+        launch.distro = Some("arch".into());
+        assert!(!launch.native(|| true));
+        launch.distro = None;
+        launch.nvim = "/usr/bin/nvim".into();
+        assert!(!launch.native(|| true));
+        launch.no_wsl = true;
+        assert!(launch.native(|| true));
     }
 
     #[test]
