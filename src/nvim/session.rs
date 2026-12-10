@@ -91,10 +91,12 @@ async fn session(
 
         let io_result = {
             let commands_done = command_loop(nvim.clone(), &mut commands, &mut size);
-            tokio::pin!(commands_done);
+            let hung_up = ssh_restart(launch, &next);
+            tokio::pin!(commands_done, hung_up);
             tokio::select! {
                 result = &mut io => Some(result),
                 () = &mut commands_done => Some((&mut io).await),
+                () = &mut hung_up => None,
                 () = moved.notified() => None,
             }
         };
@@ -106,7 +108,12 @@ async fn session(
             Some(Ok(Err(err))) if err.is_channel_closed() => {}
             Some(Ok(Err(err))) => log::warn!("RPC loop ended with an error: {err}"),
             Some(Err(err)) => log::warn!("RPC task aborted: {err}"),
-            None => io.abort(),
+            None => {
+                io.abort();
+                if !connect {
+                    let _ = child.start_kill();
+                }
+            }
         }
         let addr = match next {
             Some(NextServer::Other(addr)) => {
@@ -127,6 +134,16 @@ async fn session(
         reattached = connect;
         let _ = proxy.send_event(UserEvent::NvimRestarted);
     }
+}
+
+async fn ssh_restart(launch: &NvimLaunch, next: &Mutex<Option<NextServer>>) {
+    if launch.ssh.is_none() {
+        return std::future::pending().await;
+    }
+    while !matches!(*next.lock().unwrap(), Some(NextServer::Restarted(_))) {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
 }
 
 const EXIT_WITH_GUI: &str = r#"
@@ -211,7 +228,7 @@ async fn install_lua(nvim: nvim_rs::Neovim<Writer>, lua: LuaFeatures) {
     if let Err(err) = nvim.exec_lua(crate::settings::LUA, vec![id.into()]).await {
         log::warn!(":Nvright not installed: {err}");
     }
-    if let Err(err) = nvim.exec_lua(crate::jumplist::LUA, vec![id.into()]).await {
+    if lua.recent && let Err(err) = nvim.exec_lua(crate::jumplist::LUA, vec![id.into()]).await {
         log::warn!("recent files not tracked: {err}");
     }
     if let Err(err) = nvim.exec_lua(crate::kitty::LUA, vec![id.into()]).await {
@@ -306,6 +323,7 @@ async fn execute(nvim: &nvim_rs::Neovim<Writer>, cmd: NvimCommand) {
 pub struct LuaFeatures {
     pub ui_img: bool,
     pub multicursor: bool,
+    pub recent: bool,
 }
 
 const MCURSOR: &str = include_str!("../mcursor.lua");

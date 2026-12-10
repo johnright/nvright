@@ -2,12 +2,13 @@
 
 <h1 align="center">nvright</h1>
 
-A Neovim GUI for Windows, for people who run Neovim inside WSL. I wanted two
-things from it: low input latency and text as sharp as in Zed.
+A Neovim GUI for Windows and Linux. I wanted two things from it: low input
+latency and text as sharp as in Zed.
 
-It's a native Windows app in Rust (winit, wgpu on Vulkan, DirectWrite for the
-text) that starts `nvim --embed` in your WSL distro, with your usual config and
-plugins.
+It's a native app in Rust (winit, wgpu). On Windows the text goes through
+DirectWrite and Neovim runs in your WSL distro, or a native `nvim.exe` if
+there's no WSL. On Linux it starts the `nvim` on your `PATH`. Your usual config
+and plugins either way.
 
 ![Demo: cursor trail, smooth scrolling, typing, multicursors, the file picker, the markdown preview and an image in a buffer](assets/screenshots/demo.gif)
 
@@ -29,6 +30,9 @@ That puts `nvright` on the `PATH` and in the Start menu. Or take the zip from
 `nvright.exe` anywhere. Neovim itself goes in your WSL distro, see
 [Requirements](#requirements).
 
+On Linux: `makepkg -si` in `pkg/arch` on Arch, or `cargo build --release`
+anywhere else.
+
 ## Why
 
 I run Neovim in WSL on a Windows laptop. Typing in a GUI never felt quite as
@@ -37,7 +41,8 @@ rasterized by DirectWrite with the system gamma and contrast, not an
 approximation.
 
 So I started this to see how far I could get caring mostly about those two
-things. It only targets one setup, Windows with Neovim in WSL.
+things. It started for one setup, Windows with Neovim in WSL. Then it turned
+out to run on Linux too.
 
 On my machine, with a full config (treesitter, LSP, completion), key press to
 presented frame is about **3 ms median, 5 ms p90**, and nearly all of that is
@@ -106,6 +111,7 @@ The longer story is [on my blog](https://johnright.github.io/posts/nvright-laten
 - WSL with Neovim 0.12.5 or newer installed in the distro (tested with 0.12.6
   and the 0.13 nightly). Without WSL it runs the `nvim.exe` on the `PATH`
   instead, see [Without WSL](#without-wsl).
+- Linux: Wayland or X11, Vulkan or OpenGL, Neovim 0.12.5 or newer.
 - A Nerd Font if your config uses icons.
 
 ## Building
@@ -130,6 +136,8 @@ scripts/run-win.sh --release     # same, then launch it with logs in the termina
 scripts/build-win.sh             # debug build with a console window
 cargo check && cargo test && cargo clippy --all-targets   # quick checks on Linux
 ```
+
+On Linux itself `cargo build --release` is all it takes.
 
 The release build is installed to `%LOCALAPPDATA%\nvright\bin\`, plus a
 `nvright` entry in the Start menu that starts Neovim in your WSL home.
@@ -180,6 +188,7 @@ Started from a WSL terminal, Neovim opens in the current folder of that distro.
 | `--nvim <path>`, `--wsl <path>` | `nvim`, `wsl.exe` | executables |
 | `--shell <path>` | | start Neovim through a login shell (for its `PATH`) |
 | `--no-wsl` | when there is no WSL distro | run `nvim` directly, without WSL |
+| `--ssh <host>` | | run `nvim` on another machine, see [Over SSH](#over-ssh) |
 | `--config <path>` | see below | configuration file |
 
 ### Configuration file
@@ -230,6 +239,19 @@ If WSL has no distro installed, or `nvim` is set to a Windows path
 Neovim directly. `--no-wsl` forces it, `--distro <name>` goes back to WSL.
 The preview, images, drag and drop and the jump list work the same, with
 Windows paths.
+
+### Over SSH
+
+`nvright --ssh me@devbox` (or `ssh = 'devbox'` in `config.toml`) runs Neovim
+on that machine through the `ssh` that ships with Windows. The value is what
+you would type after `ssh`: a `Host` from `~/.ssh/config`, `user@host`, with
+options before it if you need them (`--ssh "-p 2222 me@devbox"`). Login has to
+work without a prompt, so a key in the agent or a key without passphrase.
+`--cwd` and file arguments are paths on the host, `--nvim` too. `:restart`
+works.
+
+Files stay on the host: the preview shows text but not local images, and
+dropped files and the jump list are off.
 
 ### Shortcuts
 

@@ -34,7 +34,7 @@ Nothing here is a promise, and anything that makes typing slower or text worse w
 - [ ] startup errors shown in the window (the release build has no console)
 - [x] dropping a folder does `:cd`, Ctrl while dropping opens a split
 - [x] a native `nvim.exe` when there is no WSL
-- [ ] Neovim on another machine over ssh
+- [x] Neovim on another machine over ssh
 - [ ] Windows paths as command line arguments
 - [ ] "Open with nvright" in the Explorer menus of files and folders (`nvright --register`)
 - [ ] a notification when a newer release is out
@@ -69,7 +69,7 @@ Nothing here is a promise, and anything that makes typing slower or text worse w
 ## Linux
 
 I wrote "not planned" here, and I meant it. Then I ran it on my laptop out of
-boredom and the window came up. Rough edges, no package yet.
+boredom and the window came up. Rough edges. There's a PKGBUILD in `pkg/arch`.
 
 ## Not planned
 

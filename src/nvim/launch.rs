@@ -5,7 +5,9 @@ use tokio::process::Command;
 use crate::config::NvimLaunch;
 
 pub fn command(launch: &NvimLaunch) -> Command {
-    let cmd = if cfg!(windows) && !launch.no_wsl {
+    let cmd = if let Some(host) = &launch.ssh {
+        ssh_command(host, &remote_nvim(launch))
+    } else if cfg!(windows) && !launch.no_wsl {
         wsl_command(launch)
     } else {
         native_command(launch)
@@ -24,6 +26,34 @@ fn wsl_command(launch: &NvimLaunch) -> Command {
     cmd.arg("-e").arg(program(launch));
     nvim_args(&mut cmd, launch);
     cmd
+}
+
+fn ssh_command(host: &str, script: &str) -> Command {
+    let mut cmd = Command::new("ssh");
+    cmd.args(["-T", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=15"]);
+    cmd.args(host.split_whitespace()).arg(script);
+    cmd
+}
+
+fn sh_quote(arg: &str) -> String {
+    format!("'{}'", arg.replace('\'', r"'\''"))
+}
+
+fn remote_nvim(launch: &NvimLaunch) -> String {
+    let mut script = String::new();
+    match launch.cwd.as_deref() {
+        None | Some("~") => {}
+        Some(cwd) => match cwd.strip_prefix("~/") {
+            Some(rest) => script.push_str(&format!("cd \"$HOME\"/{} && ", sh_quote(rest))),
+            None => script.push_str(&format!("cd {} && ", sh_quote(cwd))),
+        },
+    }
+    script.push_str(&format!("exec {} --embed --cmd {}", sh_quote(&launch.nvim), sh_quote(GUI_SETUP)));
+    for arg in &launch.args {
+        script.push(' ');
+        script.push_str(&sh_quote(arg));
+    }
+    script
 }
 
 fn native_command(launch: &NvimLaunch) -> Command {
@@ -74,6 +104,10 @@ const BRIDGE_SH: &str =
     r#"f=$(mktemp) && printf %s "$0" > "$f" && exec "$1" --clean --headless -l "$f" "$2""#;
 
 pub fn bridge_command(launch: &NvimLaunch, addr: &str) -> Option<Command> {
+    if let Some(host) = &launch.ssh {
+        let script = ["sh", "-c", BRIDGE_SH, BRIDGE, &launch.nvim, addr].map(sh_quote).join(" ");
+        return Some(finish(ssh_command(host, &script)));
+    }
     let mut cmd = if cfg!(windows) && !launch.no_wsl {
         let mut cmd = Command::new(&launch.wsl);
         if let Some(distro) = &launch.distro {
@@ -160,7 +194,7 @@ pub fn parse_wsl_unc(path: &str) -> Option<(String, String)> {
 }
 
 pub fn nvim_path(launch: &NvimLaunch, path: &str) -> String {
-    if launch.no_wsl {
+    if launch.no_wsl || launch.ssh.is_some() {
         return path.to_string();
     }
     if let Some((_, linux)) = parse_wsl_unc(path) {
@@ -198,6 +232,24 @@ mod tests {
         assert_eq!(
             args(&command(&launch)),
             ["--embed", "--cmd", GUI_SETUP, "-u", "x.lua"]
+        );
+    }
+
+    #[test]
+    fn ssh_runs_nvim_on_the_host() {
+        let launch = NvimLaunch {
+            ssh: Some("-p 2222 me@devbox".into()),
+            cwd: Some("~/my proj".into()),
+            args: vec!["it's.md".into()],
+            ..NvimLaunch::default()
+        };
+        let cmd = command(&launch);
+        assert_eq!(cmd.as_std().get_program(), "ssh");
+        let args = args(&cmd);
+        assert_eq!(args[args.len() - 4..args.len() - 1], ["-p", "2222", "me@devbox"]);
+        assert_eq!(
+            args[args.len() - 1],
+            r#"cd "$HOME"/'my proj' && exec 'nvim' --embed --cmd 'let g:nvright = 1 | set title' 'it'\''s.md'"#
         );
     }
 

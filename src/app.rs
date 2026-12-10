@@ -1268,6 +1268,9 @@ impl ApplicationHandler<UserEvent> for App {
                 }
                 return;
             }
+            WindowEvent::DroppedFile(path) if self.config.nvim.ssh.is_some() => {
+                log::info!("{} is not on the ssh host, not opening it", path.display());
+            }
             WindowEvent::DroppedFile(path) => {
                 let dir = path.is_dir();
                 let split = ctrl_down(self.mods.ctrl);

@@ -67,6 +67,7 @@ fn main() -> Result<()> {
         nvim::LuaFeatures {
             ui_img: config.ui_img,
             multicursor: config.multicursor,
+            recent: config.nvim.ssh.is_none(),
         },
         cols,
         rows,
