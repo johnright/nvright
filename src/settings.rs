@@ -58,6 +58,7 @@ pub const OPTIONS: &[Opt] = &[
     opt("shell", Kind::Text, false, "login shell nvim starts from"),
     opt("nvim", Kind::Text, false, "nvim to run, e.g. a nightly build"),
     opt("ssh", Kind::Text, false, "host to run nvim on, empty = this machine"),
+    opt("ssh-nvim", Kind::Text, false, "nvim on the ssh host"),
 ];
 
 pub fn find(name: &str) -> Option<&'static Opt> {

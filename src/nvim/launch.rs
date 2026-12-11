@@ -30,7 +30,23 @@ fn wsl_command(launch: &NvimLaunch) -> Command {
 
 fn ssh_command(host: &str, script: &str) -> Command {
     let mut cmd = Command::new("ssh");
-    cmd.args(["-T", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=15"]);
+    cmd.args(["-T", "-o", "ServerAliveInterval=15"]);
+    match std::env::current_exe() {
+        Ok(exe) if cfg!(windows) && std::env::var_os("SSH_ASKPASS").is_none() => {
+            cmd.env("SSH_ASKPASS", exe)
+                .env("SSH_ASKPASS_REQUIRE", "force")
+                .env(crate::askpass::ENV, host);
+            if std::env::var_os("DISPLAY").is_none() {
+                cmd.env("DISPLAY", ":0");
+            }
+        }
+        Ok(_) if std::env::var_os("SSH_ASKPASS").is_some() => {
+            cmd.env("SSH_ASKPASS_REQUIRE", "force");
+        }
+        _ => {
+            cmd.args(["-o", "BatchMode=yes"]);
+        }
+    }
     cmd.args(host.split_whitespace()).arg(script);
     cmd
 }
@@ -48,7 +64,7 @@ fn remote_nvim(launch: &NvimLaunch) -> String {
             None => script.push_str(&format!("cd {} && ", sh_quote(cwd))),
         },
     }
-    script.push_str(&format!("exec {} --embed --cmd {}", sh_quote(&launch.nvim), sh_quote(GUI_SETUP)));
+    script.push_str(&format!("exec {} --embed --cmd {}", sh_quote(&launch.ssh_nvim), sh_quote(GUI_SETUP)));
     for arg in &launch.args {
         script.push(' ');
         script.push_str(&sh_quote(arg));
@@ -105,7 +121,7 @@ const BRIDGE_SH: &str =
 
 pub fn bridge_command(launch: &NvimLaunch, addr: &str) -> Option<Command> {
     if let Some(host) = &launch.ssh {
-        let script = ["sh", "-c", BRIDGE_SH, BRIDGE, &launch.nvim, addr].map(sh_quote).join(" ");
+        let script = ["sh", "-c", BRIDGE_SH, BRIDGE, &launch.ssh_nvim, addr].map(sh_quote).join(" ");
         return Some(finish(ssh_command(host, &script)));
     }
     let mut cmd = if cfg!(windows) && !launch.no_wsl {
@@ -239,6 +255,7 @@ mod tests {
     fn ssh_runs_nvim_on_the_host() {
         let launch = NvimLaunch {
             ssh: Some("-p 2222 me@devbox".into()),
+            nvim: "/home/me/opt/nvim13".into(),
             cwd: Some("~/my proj".into()),
             args: vec!["it's.md".into()],
             ..NvimLaunch::default()

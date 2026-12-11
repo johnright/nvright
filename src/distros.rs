@@ -11,8 +11,17 @@ _G.nvright_new = function(distro)
   if #list <= 1 then
     return spawn(list[1] or '')
   end
+  local other = 'ssh ...'
+  list = vim.list_extend({}, list)
+  list[#list + 1] = other
   vim.ui.select(list, { prompt = 'New window in' }, function(choice)
-    if choice then
+    if choice == other then
+      vim.ui.input({ prompt = 'ssh ' }, function(host)
+        if host and host ~= '' then
+          spawn('ssh ' .. host)
+        end
+      end)
+    elseif choice then
       spawn(choice)
     end
   end)
@@ -21,7 +30,7 @@ vim.api.nvim_create_user_command('NvrightNew', function(o)
   _G.nvright_new(o.args)
 end, {
   nargs = '?',
-  desc = 'nvright: new window in a WSL distro',
+  desc = 'nvright: new window in a WSL distro or on an ssh host',
   complete = function()
     return vim.g.nvright_distros or {}
   end,
@@ -37,12 +46,42 @@ pub fn installed() -> Vec<String> {
     Vec::new()
 }
 
+pub fn targets() -> Vec<String> {
+    let mut all = installed();
+    let config = std::env::home_dir().map(|h| h.join(".ssh").join("config"));
+    if let Some(text) = config.and_then(|f| std::fs::read_to_string(f).ok()) {
+        all.extend(ssh_hosts(&text).into_iter().map(|h| format!("ssh {h}")));
+    }
+    all
+}
+
+fn ssh_hosts(config: &str) -> Vec<String> {
+    let mut hosts = Vec::new();
+    for line in config.lines() {
+        let line = line.trim();
+        let Some((key, names)) = line.split_once(|c: char| c.is_whitespace() || c == '=') else {
+            continue;
+        };
+        if !key.eq_ignore_ascii_case("host") {
+            continue;
+        }
+        for name in names.split_whitespace().map(|n| n.trim_matches(['"', '='])) {
+            if !name.is_empty() && !name.contains(['*', '?', '!']) && !hosts.iter().any(|h| h == name) {
+                hosts.push(name.to_string());
+            }
+        }
+    }
+    hosts
+}
+
 pub fn spawn(distro: &str) {
     let Ok(exe) = std::env::current_exe() else {
         return;
     };
     let mut cmd = std::process::Command::new(exe);
-    if !distro.is_empty() {
+    if let Some(host) = distro.strip_prefix("ssh ") {
+        cmd.args(["--ssh", host]);
+    } else if !distro.is_empty() {
         cmd.args(["--distro", distro, "--cwd", "~"]);
     }
     if let Err(err) = cmd.spawn() {
@@ -102,4 +141,15 @@ fn registry() -> Vec<String> {
         let _ = RegCloseKey(key);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hosts_from_ssh_config() {
+        let config = "Host devbox\n  HostName 10.0.0.5\n  User me\n\nhost=pi  nas\nHost *.corp !bad\nHost *\n  ForwardAgent no\nHost devbox\n";
+        assert_eq!(ssh_hosts(config), ["devbox", "pi", "nas"]);
+    }
 }

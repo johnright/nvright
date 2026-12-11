@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, feature = "gui-subsystem"), windows_subsystem = "windows")]
 
 mod app;
+mod askpass;
 mod clipboard;
 mod config;
 mod distros;
@@ -29,6 +30,9 @@ use app::UserEvent;
 const INITIAL_GRID: (u64, u64) = (100, 30);
 
 fn main() -> Result<()> {
+    if let Some(host) = std::env::var_os(askpass::ENV) {
+        std::process::exit(askpass::ask(&host.to_string_lossy()));
+    }
     let config = config::Config::load(std::env::args().skip(1))?;
 
     env_logger::Builder::new()

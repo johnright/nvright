@@ -189,6 +189,7 @@ Started from a WSL terminal, Neovim opens in the current folder of that distro.
 | `--shell <path>` | | start Neovim through a login shell (for its `PATH`) |
 | `--no-wsl` | when there is no WSL distro | run `nvim` directly, without WSL |
 | `--ssh <host>` | | run `nvim` on another machine, see [Over SSH](#over-ssh) |
+| `--ssh-nvim <path>` | `nvim` | the executable on that machine |
 | `--config <path>` | see below | configuration file |
 
 ### Configuration file
@@ -245,9 +246,11 @@ Windows paths.
 `nvright --ssh me@devbox` (or `ssh = 'devbox'` in `config.toml`) runs Neovim
 on that machine through the `ssh` that ships with Windows. The value is what
 you would type after `ssh`: a `Host` from `~/.ssh/config`, `user@host`, with
-options before it if you need them (`--ssh "-p 2222 me@devbox"`). Login has to
-work without a prompt, so a key in the agent or a key without passphrase.
-`--cwd` and file arguments are paths on the host, `--nvim` too. `:restart`
+options before it if you need them (`--ssh "-p 2222 me@devbox"`). A password,
+a key passphrase or the question about a new host key come up in a small
+window; with a key in the agent there is nothing to answer.
+`--cwd` and file arguments are paths on the host. The host runs plain `nvim`
+whatever `--nvim` says for this machine, `--ssh-nvim <path>` picks another one. `:restart`
 works.
 
 Files stay on the host: the preview shows text but not local images, and
@@ -262,8 +265,9 @@ These are handled by the GUI and never reach Neovim:
 - `Ctrl` + `Shift` + `V`: paste the Windows clipboard in any mode. In a
   `:terminal` it is a bracketed paste, so multi-line commands are not run.
   An image is saved next to the current file and linked;
-- `Ctrl` + `Shift` + `N`: new window in a WSL distro, picked from a list
-  (same as `:NvrightNew`, `:NvrightNew Ubuntu` skips the list). The taskbar
+- `Ctrl` + `Shift` + `N`: new window in a WSL distro or on a `Host` from
+  `~/.ssh/config`, picked from a list (same as `:NvrightNew`,
+  `:NvrightNew Ubuntu` skips the list). The taskbar
   jump list has one entry per distro too;
 - `Ctrl` + `Shift` + `M`: show / hide the markdown preview (same as
   `:NvrightPreview`, `:NvrightPreview!` hides it). It follows the

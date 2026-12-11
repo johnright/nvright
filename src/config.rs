@@ -47,6 +47,7 @@ pub struct NvimLaunch {
     pub shell: Option<String>,
     pub no_wsl: bool,
     pub ssh: Option<String>,
+    pub ssh_nvim: String,
     pub args: Vec<String>,
 }
 
@@ -60,6 +61,7 @@ impl Default for NvimLaunch {
             shell: None,
             no_wsl: false,
             ssh: None,
+            ssh_nvim: "nvim".to_string(),
             args: Vec::new(),
         }
     }
@@ -149,7 +151,8 @@ usage: nvright [options] [file...] [-- arguments for nvim]
   --shell <path>          start nvim through this login shell (e.g. /bin/zsh)
   --ssh <host>            run nvim on another machine through ssh: user@host or a
                           Host from ~/.ssh/config, ssh options can go before it
-                          (\"-p 2222 me@box\"). Key or agent login only
+                          (\"-p 2222 me@box\")
+  --ssh-nvim <path>       nvim executable on the ssh host (default: nvim)
   --no-wsl                start nvim directly, without wsl.exe (the default when
                           WSL has no distro or --nvim is a Windows path)
   --config <path>         configuration file (default: see below)
@@ -340,6 +343,7 @@ impl Config {
             "preview-font-size" => num(self.preview_font_size),
             "shell" => opt(&self.nvim.shell),
             "nvim" => self.nvim.nvim.clone(),
+            "ssh-nvim" => self.nvim.ssh_nvim.clone(),
             "ssh" => opt(&self.nvim.ssh),
             _ => return None,
         })
@@ -378,6 +382,7 @@ impl Config {
             "preview-font-size" => self.preview_font_size = d.preview_font_size,
             "shell" => self.nvim.shell = d.nvim.shell,
             "nvim" => self.nvim.nvim = d.nvim.nvim,
+            "ssh-nvim" => self.nvim.ssh_nvim = d.nvim.ssh_nvim,
             "ssh" => self.nvim.ssh = d.nvim.ssh,
             _ => {}
         }
@@ -476,6 +481,7 @@ impl Config {
             "distro" => self.nvim.distro = Some(value.to_string()),
             "cwd" => self.nvim.cwd = Some(value.to_string()),
             "shell" => self.nvim.shell = Some(value.to_string()),
+            "ssh-nvim" => self.nvim.ssh_nvim = value.to_string(),
             "ssh" => self.nvim.ssh = Some(value.trim().to_string()).filter(|h| !h.is_empty()),
             _ => bail!("unknown option: {key}"),
         }

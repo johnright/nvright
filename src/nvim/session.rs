@@ -215,7 +215,7 @@ async fn install_lua(nvim: nvim_rs::Neovim<Writer>, lua: LuaFeatures) {
     if let Err(err) = nvim.exec_lua(crate::scrollbar::LUA, vec![id.into()]).await {
         log::warn!("scrollbar marks not set up in nvim: {err}");
     }
-    let distros: Vec<rmpv::Value> = crate::distros::installed()
+    let distros: Vec<rmpv::Value> = crate::distros::targets()
         .into_iter()
         .map(rmpv::Value::from)
         .collect();
