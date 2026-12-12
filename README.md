@@ -243,8 +243,12 @@ Windows paths.
 
 ### Over SSH
 
-`nvright --ssh me@devbox` (or `ssh = 'devbox'` in `config.toml`) runs Neovim
-on that machine through the `ssh` that ships with Windows. The value is what
+`:NvrightSsh me@devbox` opens a new window with Neovim running on that
+machine, through the `ssh` that ships with Windows; Tab completes the hosts
+of `~/.ssh/config`, and `Ctrl+Shift+N` lists them too. From outside it is
+`nvright --ssh me@devbox`, and `ssh = 'devbox'` in `config.toml` makes every
+window start there. The title bar starts with the host, so you can tell the
+windows apart. The value is what
 you would type after `ssh`: a `Host` from `~/.ssh/config`, `user@host`, with
 options before it if you need them (`--ssh "-p 2222 me@devbox"`). A password,
 a key passphrase or the question about a new host key come up in a small

@@ -727,11 +727,8 @@ impl App {
         self.sync_background();
         if let Some(window) = &self.window {
             if let Some(title) = self.state.title.take() {
-                window.set_title(if title.is_empty() {
-                    "nvright"
-                } else {
-                    &title
-                });
+                let title = if title.is_empty() { "nvright" } else { &title };
+                window.set_title(&host_title(title, self.config.nvim.ssh.as_deref()));
             }
             window.request_redraw();
         }
@@ -1496,6 +1493,13 @@ fn ctrl_down(tracked: bool) -> bool {
 }
 
 const NVIM_DEFAULT_GUIFONT: &str = "Source Code Pro,DejaVu Sans Mono,Courier New,monospace";
+
+fn host_title(title: &str, ssh: Option<&str>) -> String {
+    match ssh.and_then(|s| s.split_whitespace().last()) {
+        Some(host) => format!("{host}: {title}"),
+        None => title.to_string(),
+    }
+}
 
 fn font_request(config: &Config, state: &EditorState, zoom: f32) -> FontRequest {
     let guifont = state

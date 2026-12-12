@@ -26,6 +26,22 @@ _G.nvright_new = function(distro)
     end
   end)
 end
+vim.api.nvim_create_user_command('NvrightSsh', function(o)
+  spawn('ssh ' .. o.args)
+end, {
+  nargs = 1,
+  desc = 'nvright: new window with nvim on an ssh host',
+  complete = function(lead)
+    local hosts = {}
+    for _, d in ipairs(vim.g.nvright_distros or {}) do
+      local host = d:match('^ssh (.+)')
+      if host and vim.startswith(host, lead) then
+        hosts[#hosts + 1] = host
+      end
+    end
+    return hosts
+  end,
+})
 vim.api.nvim_create_user_command('NvrightNew', function(o)
   _G.nvright_new(o.args)
 end, {
