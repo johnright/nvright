@@ -288,17 +288,16 @@ impl Config {
     }
 
     pub fn set_value(&mut self, key: &str, value: &str) -> Result<()> {
-        match key {
-            "floating-shadow" | "multigrid" | "blur" | "system-theme" => {
-                let on = match value {
-                    "true" | "on" | "yes" | "1" => true,
-                    "false" | "off" | "no" | "0" => false,
-                    _ => bail!("{key}: expected true or false, not {value}"),
-                };
-                self.set_flag(key, on)
-            }
-            _ => self.set(key, value),
+        let flag = crate::settings::find(key).is_some_and(|o| o.kind == crate::settings::Kind::Bool);
+        if !flag {
+            return self.set(key, value);
         }
+        let on = match value {
+            "true" | "on" | "yes" | "1" => true,
+            "false" | "off" | "no" | "0" => false,
+            _ => bail!("{key}: expected true or false, not {value}"),
+        };
+        self.set_flag(key, on)
     }
 
     pub fn get(&self, key: &str) -> Option<String> {
@@ -623,5 +622,19 @@ mod tests {
         assert_eq!(parse_rgb("#1e1e2e").unwrap(), [0x1e, 0x1e, 0x2e]);
         assert_eq!(parse_rgb("ff0080").unwrap(), [0xff, 0x00, 0x80]);
         assert!(parse_rgb("#fff").is_err());
+    }
+
+    #[test]
+    fn every_switch_can_be_set() {
+        for o in crate::settings::OPTIONS {
+            if o.kind != crate::settings::Kind::Bool {
+                continue;
+            }
+            let mut c = Config::default();
+            let was = c.get(o.name).unwrap();
+            let flipped = if was == "true" { "false" } else { "true" };
+            c.set_value(o.name, flipped).unwrap();
+            assert_eq!(c.get(o.name).unwrap(), flipped, "{}", o.name);
+        }
     }
 }

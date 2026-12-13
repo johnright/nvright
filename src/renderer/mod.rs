@@ -49,6 +49,9 @@ pub struct Renderer {
     builder: RowBuilder,
     rows: HashMap<u64, (u64, Arc<RowInstances>)>,
     kitty_images: HashMap<FitKey, Option<Arc<Fitted>>>,
+    no_images: HashMap<FitKey, Option<Arc<Fitted>>>,
+    images_off: Option<Instant>,
+    blank: Arc<RowInstances>,
     frame: u64,
     instances: Vec<Instance>,
     segments: Vec<Segment>,
@@ -99,6 +102,7 @@ struct Wallpaper {
 }
 
 const WALLPAPER_FADE: Duration = Duration::from_millis(250);
+const IMAGES_RETRY: Duration = Duration::from_secs(1);
 
 #[derive(Default)]
 struct PreviewPaint {
@@ -177,6 +181,9 @@ impl Renderer {
             builder: RowBuilder::default(),
             rows: HashMap::new(),
             kitty_images: HashMap::new(),
+            no_images: HashMap::new(),
+            images_off: None,
+            blank: Arc::default(),
             frame: 0,
             instances: Vec::new(),
             segments: Vec::new(),
@@ -434,18 +441,24 @@ impl Renderer {
         }
 
         let order = state.draw_order();
-        if self.prepare_preview(preview, acquired).is_err()
-            || self.update_rows(&order, state).is_err()
-            || self.prepare_ui_images(state).is_err()
-        {
+        if self.images_off.is_some_and(|since| acquired.saturating_duration_since(since) > IMAGES_RETRY) {
+            self.images_off = None;
+            self.rows.clear();
+        }
+        if self.fill_atlas(preview, &order, state, acquired).is_err() {
             log::info!("atlas full, rebuilding");
             self.clear_atlas();
-            if self.prepare_preview(preview, acquired).is_err()
-                || self.update_rows(&order, state).is_err()
-                || self.prepare_ui_images(state).is_err()
-            {
-                log::error!("the visible glyphs do not fit in the atlas");
+            if self.fill_atlas(preview, &order, state, acquired).is_err() {
+                log::warn!("the pictures on screen do not fit in the atlas, leaving them out");
+                self.images_off = Some(acquired);
+                self.clear_atlas();
+                if self.fill_atlas(preview, &order, state, acquired).is_err() {
+                    log::error!("the visible glyphs do not fit in the atlas");
+                }
             }
+        }
+        if self.images_off.is_some() {
+            self.builder.missing.clear();
         }
         self.scrolling.retain(|id, _| state.grids.contains_key(id));
         self.bars.retain(|id, _| state.grids.contains_key(id));
@@ -478,7 +491,7 @@ impl Renderer {
                 state.grids[&id]
                     .rows
                     .iter()
-                    .map(|row| rows[&row.id].1.clone()),
+                    .map(|row| rows.get(&row.id).map_or_else(|| self.blank.clone(), |r| r.1.clone())),
             );
         }
         let frame_id = self.frame;
@@ -597,8 +610,23 @@ impl Renderer {
         }))
     }
 
+    fn fill_atlas(
+        &mut self,
+        preview: &Preview,
+        order: &[Placed],
+        state: &EditorState,
+        now: Instant,
+    ) -> Result<(), AtlasFull> {
+        self.prepare_preview(preview, now)?;
+        self.update_rows(order, state)?;
+        self.prepare_ui_images(state)
+    }
+
     fn prepare_ui_images(&mut self, state: &EditorState) -> Result<(), AtlasFull> {
         self.ui_images.clear();
+        if self.images_off.is_some() {
+            return Ok(());
+        }
         let m = self.fonts.metrics;
         let mut imgs: Vec<_> = state.ui_images.values().collect();
         imgs.sort_by_key(|img| img.opts.zindex);
@@ -825,7 +853,7 @@ impl Renderer {
                 paint_default_bg: id != MAIN_GRID
                     && ((self.opacity >= 1.0 && self.wallpaper.is_none()) || floating),
                 placements: &state.images,
-                images: &self.kitty_images,
+                images: if self.images_off.is_some() { &self.no_images } else { &self.kitty_images },
             };
             for row in &state.grids[&id].rows {
                 let (used, instances) = self.rows.entry(row.id).or_default();
@@ -949,7 +977,11 @@ impl Renderer {
                 grid.width() as f32 * m.width,
                 grid.height() as f32 * m.height,
             );
-            let rows: Vec<&RowInstances> = grid.rows.iter().map(|r| &*self.rows[&r.id].1).collect();
+            let rows: Vec<&RowInstances> = grid
+                .rows
+                .iter()
+                .map(|r| self.rows.get(&r.id).map_or(&*self.blank, |r| &*r.1))
+                .collect();
             if let Some(group) = shadow_groups.iter().find(|g| g[0].0 == id) {
                 let blur = self.shadow_blur();
                 let color = pack_rgba(0x000000, shadow_alpha(self.background));
