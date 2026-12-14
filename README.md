@@ -329,9 +329,8 @@ nvright is free and stays that way. If it saves you time you can
 
 ## Roadmap
 
-Next up: a hollow cursor when the window isn't focused, and errors shown in
-the window. More in
-[ROADMAP.md](ROADMAP.md). If something breaks on your setup, open an issue.
+What's planned is in [ROADMAP.md](ROADMAP.md). If something breaks on your
+setup, open an issue.
 
 ## License
 

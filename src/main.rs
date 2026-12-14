@@ -30,6 +30,32 @@ use app::UserEvent;
 const INITIAL_GRID: (u64, u64) = (100, 30);
 
 fn main() -> Result<()> {
+    let result = run();
+    if let Err(err) = &result
+        && !std::env::args().any(|a| a == "--hidden")
+    {
+        show_error(err);
+    }
+    result
+}
+
+#[cfg(windows)]
+fn show_error(err: &anyhow::Error) {
+    use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+    use windows::core::HSTRING;
+    let config = config::config_dir()
+        .map(|d| d.join("config.toml").display().to_string())
+        .unwrap_or_else(|| "config.toml".into());
+    let text = format!("{err:#}\n\nSettings: {config}");
+    unsafe {
+        MessageBoxW(None, &HSTRING::from(text), &HSTRING::from("nvright"), MB_OK | MB_ICONERROR);
+    }
+}
+
+#[cfg(not(windows))]
+fn show_error(_err: &anyhow::Error) {}
+
+fn run() -> Result<()> {
     if let Some(host) = std::env::var_os(askpass::ENV) {
         std::process::exit(askpass::ask(&host.to_string_lossy()));
     }

@@ -25,9 +25,19 @@ pub async fn run(
     proxy: EventLoopProxy<UserEvent>,
     commands: UnboundedReceiver<NvimCommand>,
 ) {
-    let result = session(&launch, multigrid, lua, cols, rows, proxy.clone(), commands)
-        .await
-        .map_err(|err| format!("{err:#}"));
+    let result = session(&launch, multigrid, lua, cols, rows, proxy.clone(), commands).await;
+    let result = match result {
+        Ok(reason) => Ok(reason),
+        Err(err) => {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            let tail = STDERR_TAIL.lock().unwrap().join("\n");
+            Err(if tail.is_empty() {
+                format!("{err:#}")
+            } else {
+                format!("{tail}\n\n{err:#}")
+            })
+        }
+    };
     let _ = proxy.send_event(UserEvent::NvimExited(result));
 }
 
@@ -237,6 +247,18 @@ async fn install_lua(nvim: nvim_rs::Neovim<Writer>, lua: LuaFeatures) {
     if lua.ui_img && let Err(err) = nvim.exec_lua(crate::ui_img::LUA, vec![id.into()]).await {
         log::warn!("vim.ui.img backend not installed: {err}");
     }
+    let ignored = std::mem::take(&mut *crate::config::IGNORED.lock().unwrap());
+    if !ignored.is_empty() {
+        let more = match ignored.len() {
+            0..=2 => String::new(),
+            n => format!(" and {} more", n - 2),
+        };
+        let shown = ignored.iter().take(2).cloned().collect::<Vec<_>>().join(", ");
+        let msg = format!("nvright: ignored in config.toml: {shown}{more}");
+        let _ = nvim
+            .exec_lua("vim.notify((...), vim.log.levels.WARN)", vec![msg.into()])
+            .await;
+    }
 }
 
 async fn command_loop(
@@ -319,6 +341,8 @@ async fn execute(nvim: &nvim_rs::Neovim<Writer>, cmd: NvimCommand) {
     }
 }
 
+static STDERR_TAIL: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
 #[derive(Debug, Clone, Copy)]
 pub struct LuaFeatures {
     pub ui_img: bool,
@@ -332,5 +356,10 @@ async fn forward_stderr(stderr: ChildStderr) {
     let mut lines = BufReader::new(stderr).lines();
     while let Ok(Some(line)) = lines.next_line().await {
         log::warn!("nvim stderr: {line}");
+        let mut tail = STDERR_TAIL.lock().unwrap();
+        if tail.len() == 5 {
+            tail.remove(0);
+        }
+        tail.push(line);
     }
 }

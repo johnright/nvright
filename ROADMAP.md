@@ -31,7 +31,7 @@ Nothing here is a promise, and anything that makes typing slower or text worse w
 - [x] background image under the text
 - [x] `:Nvright` changes settings from Neovim, live, and saves them to `config.toml`
 - [ ] hollow cursor when the window isn't focused, blinking from `guicursor`
-- [ ] startup errors shown in the window (the release build has no console)
+- [x] startup errors shown in a message box (the release build has no console)
 - [x] dropping a folder does `:cd`, Ctrl while dropping opens a split
 - [x] a native `nvim.exe` when there is no WSL
 - [x] Neovim on another machine over ssh

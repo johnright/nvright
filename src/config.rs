@@ -67,6 +67,19 @@ impl Default for NvimLaunch {
     }
 }
 
+pub static IGNORED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn skip_unknown(key: &str, result: Result<()>) -> Result<()> {
+    match result {
+        Err(err) if err.to_string().starts_with("unknown ") => {
+            log::warn!("config.toml: {key} is not an option of this version, ignored");
+            IGNORED.lock().unwrap().push(key.to_string());
+            Ok(())
+        }
+        other => other,
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -223,10 +236,10 @@ impl Config {
                         self.nvim.args.push(arg);
                     }
                 }
-                (_, toml::Value::Boolean(on)) => self.set_flag(&key, on)?,
-                (_, toml::Value::String(s)) => self.set(&key, &s)?,
-                (_, toml::Value::Integer(n)) => self.set(&key, &n.to_string())?,
-                (_, toml::Value::Float(n)) => self.set(&key, &n.to_string())?,
+                (_, toml::Value::Boolean(on)) => skip_unknown(&key, self.set_flag(&key, on))?,
+                (_, toml::Value::String(s)) => skip_unknown(&key, self.set(&key, &s))?,
+                (_, toml::Value::Integer(n)) => skip_unknown(&key, self.set(&key, &n.to_string()))?,
+                (_, toml::Value::Float(n)) => skip_unknown(&key, self.set(&key, &n.to_string()))?,
                 (_, other) => bail!("{key}: unsupported value ({})", other.type_str()),
             }
         }
@@ -597,7 +610,7 @@ mod tests {
             .unwrap();
         assert_eq!(c.font_weight, Some(600));
         assert_eq!(c.nvim.args, ["-u", "x.lua", "file.rs"]);
-        assert!(c.apply_file("pippo = 1").is_err());
+        assert!(c.apply_file("pippo = 1").is_ok());
         assert!(c.apply_file("font-weight = 50").is_err());
     }
 
@@ -622,6 +635,14 @@ mod tests {
         assert_eq!(parse_rgb("#1e1e2e").unwrap(), [0x1e, 0x1e, 0x2e]);
         assert_eq!(parse_rgb("ff0080").unwrap(), [0xff, 0x00, 0x80]);
         assert!(parse_rgb("#fff").is_err());
+    }
+
+    #[test]
+    fn options_from_a_newer_version_are_skipped() {
+        let mut c = Config::default();
+        c.apply_file("cursor-sparkle = 'lots'\nnew-switch = true\ntext-fade = 5").unwrap();
+        assert_eq!(c.get("text-fade").unwrap(), "5");
+        assert!(c.apply_file("text-fade = 'soon'").is_err());
     }
 
     #[test]
