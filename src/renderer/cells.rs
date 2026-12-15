@@ -154,12 +154,36 @@ impl RowBuilder {
                 col += 1;
                 continue;
             }
+            if let Some(icon) = first.text.icon() {
+                let alone = cells
+                    .get(col + 1)
+                    .is_none_or(|c| c.text == CellText::SPACE || c.text == CellText::EMPTY);
+                let span = if alone { 1.7 * m.width } else { m.width };
+                let px = span.min(m.height * 0.85).floor().max(1.0);
+                if let Some(ag) = atlas.get_icon(icon, px as u32, ctx.queue)? {
+                    out.fg.push(Instance {
+                        pos: [
+                            col as f32 * m.width,
+                            ((m.height - px) / 2.0).round(),
+                        ],
+                        size: [px, px],
+                        uv: [ag.uv[0] as f32, ag.uv[1] as f32],
+                        color: u32::MAX,
+                        kind: KIND_COLOR,
+                    });
+                }
+                col += 1;
+                continue;
+            }
             let style = font_style(ctx.hl, first.hl);
             self.seg_text.clear();
             self.seg_map.clear();
             while col < cells.len() {
                 let cell = cells[col];
-                if cell.text == CellText::SPACE || ctx.text.placeholder(cell.text).is_some() {
+                if cell.text == CellText::SPACE
+                    || cell.text.icon().is_some()
+                    || ctx.text.placeholder(cell.text).is_some()
+                {
                     break;
                 }
                 if cell.text != CellText::EMPTY {

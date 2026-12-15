@@ -6,6 +6,7 @@ mod clipboard;
 mod config;
 mod distros;
 mod editor;
+mod icons;
 mod input;
 mod jumplist;
 mod kitty;
@@ -89,6 +90,9 @@ fn run() -> Result<()> {
         .thread_name("nvim-rpc")
         .enable_all()
         .build()?;
+    if let Some(theme) = &config.icons {
+        icons::load(theme);
+    }
     let (cols, rows) = INITIAL_GRID;
     let (nvim_tx, nvim_rx) = tokio::sync::mpsc::unbounded_channel();
     runtime.spawn(nvim::run(

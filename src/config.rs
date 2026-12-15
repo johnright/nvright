@@ -22,6 +22,7 @@ pub struct Config {
     pub multigrid: bool,
     pub floating_shadow: bool,
     pub ui_img: bool,
+    pub icons: Option<String>,
     pub multicursor: bool,
     pub backdrop: f32,
     pub touchpad_speed: f32,
@@ -102,6 +103,7 @@ impl Default for Config {
             multigrid: true,
             floating_shadow: true,
             ui_img: true,
+            icons: None,
             multicursor: true,
             backdrop: 0.3,
             touchpad_speed: 3.5,
@@ -166,6 +168,8 @@ usage: nvright [options] [file...] [-- arguments for nvim]
                           Host from ~/.ssh/config, ssh options can go before it
                           (\"-p 2222 me@box\")
   --ssh-nvim <path>       nvim executable on the ssh host (default: nvim)
+  --icons <theme>         file icons drawn as images: symbols, or the folder of a
+                          VS Code icon theme (mini.icons or nvim-web-devicons)
   --no-wsl                start nvim directly, without wsl.exe (the default when
                           WSL has no distro or --nvim is a Windows path)
   --config <path>         configuration file (default: see below)
@@ -354,6 +358,7 @@ impl Config {
             "preview-font" => opt(&self.preview_font),
             "preview-font-size" => num(self.preview_font_size),
             "shell" => opt(&self.nvim.shell),
+            "icons" => opt(&self.icons),
             "nvim" => self.nvim.nvim.clone(),
             "ssh-nvim" => self.nvim.ssh_nvim.clone(),
             "ssh" => opt(&self.nvim.ssh),
@@ -393,6 +398,7 @@ impl Config {
             "preview-font" => self.preview_font = d.preview_font,
             "preview-font-size" => self.preview_font_size = d.preview_font_size,
             "shell" => self.nvim.shell = d.nvim.shell,
+            "icons" => self.icons = d.icons,
             "nvim" => self.nvim.nvim = d.nvim.nvim,
             "ssh-nvim" => self.nvim.ssh_nvim = d.nvim.ssh_nvim,
             "ssh" => self.nvim.ssh = d.nvim.ssh,
@@ -488,6 +494,7 @@ impl Config {
                         .with_context(|| format!("invalid size: {value}"))?,
                 )
             }
+            "icons" => self.icons = Some(value.trim().to_string()).filter(|v| !v.is_empty()),
             "nvim" => self.nvim.nvim = value.to_string(),
             "wsl" => self.nvim.wsl = value.to_string(),
             "distro" => self.nvim.distro = Some(value.to_string()),

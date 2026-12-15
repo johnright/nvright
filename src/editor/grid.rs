@@ -12,6 +12,10 @@ const CLUSTER_BASE: u32 = 0x11_0000;
 impl CellText {
     pub const EMPTY: Self = Self(u32::MAX);
     pub const SPACE: Self = Self(' ' as u32);
+
+    pub fn icon(self) -> Option<u16> {
+        crate::icons::index(self.0)
+    }
 }
 
 #[derive(Debug, Default)]

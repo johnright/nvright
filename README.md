@@ -100,6 +100,15 @@ The longer story is [on my blog](https://johnright.github.io/posts/nvright-laten
   turned into WSL ones). Optional translucent background with acrylic blur.
   Recent files and folders in the taskbar jump list (right click the icon),
   kept in `recent` next to the config.
+- File icons as real images instead of Nerd Font glyphs (`icons`), in the
+  explorer, pickers, oil, the statusline, anywhere the icon comes from
+  mini.icons or nvim-web-devicons. `icons = "symbols"` uses the built-in
+  [Symbols](https://github.com/miguelsolorio/vscode-symbols) set, a folder
+  path loads any VS Code icon theme made of SVG files (an unpacked `.vsix`
+  or a clone of its repo), VS Code itself isn't needed. The path can be a
+  Windows one (in `config.toml` with single quotes,
+  `icons = 'C:\Users\me\icons\material'`) or one inside the distro,
+  `~/icons/material`. Off by default.
 - Starts `nvim` through `wsl.exe` in the distro and folder taken from
   the current directory, and kills it when the window goes away. `:restart`
   works too: the window stays open and reattaches to the new server through a
@@ -177,6 +186,7 @@ Started from a WSL terminal, Neovim opens in the current folder of that distro.
 | `--preview-font <family>` | Segoe UI | font of the markdown preview |
 | `--preview-font-size <pt>` | the editor font size | text size of the markdown preview |
 | `--no-floating-shadow` | | no shadows under floating windows |
+| `--icons <theme>` | off | file icons drawn as images: `symbols`, or the folder of a VS Code icon theme (mini.icons or nvim-web-devicons) |
 | `--no-ui-img` | | leave `vim.ui.img` to Neovim (0.13+) |
 | `--no-multicursor` | | draw Neovim 0.13 multicursors as plain highlights, not as cursors |
 | `--no-multigrid` | | single grid, Neovim composes the windows |
@@ -334,4 +344,6 @@ setup, open an issue.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The built-in icons are
+[Symbols](https://github.com/miguelsolorio/vscode-symbols) by Miguel Solorio,
+MIT ([assets/symbols.LICENSE](assets/symbols.LICENSE)).

@@ -43,7 +43,7 @@ Nothing here is a promise, and anything that makes typing slower or text worse w
 - [ ] title bar in the colorscheme's colors
 - [x] `background` following the Windows light/dark mode
 - [ ] LSP and other progress on the taskbar button, red dot for errors
-- [ ] file icons drawn as images: Symbols built in, or any VS Code icon theme
+- [x] file icons drawn as images: Symbols built in, or any VS Code icon theme
 - [ ] real fullscreen, no title bar and no taskbar
 - [ ] the splits without the cursor dimmed a little
 - [ ] the selected lines copied as an image

@@ -247,6 +247,32 @@ async fn install_lua(nvim: nvim_rs::Neovim<Writer>, lua: LuaFeatures) {
     if lua.ui_img && let Err(err) = nvim.exec_lua(crate::ui_img::LUA, vec![id.into()]).await {
         log::warn!("vim.ui.img backend not installed: {err}");
     }
+    if let Some(path) = crate::icons::remote() {
+        let found = nvim
+            .exec_lua(
+                "return { vim.env.WSL_DISTRO_NAME or '', vim.fn.expand((...)) }",
+                vec![path.into()],
+            )
+            .await;
+        let found = found.ok().and_then(|v| {
+            let v = v.as_array()?;
+            Some((v.first()?.as_str()?.to_string(), v.get(1)?.as_str()?.to_string()))
+        });
+        if let Some((distro, path)) = found {
+            let path = crate::settings::windows_path(&distro, &path);
+            let _ = tokio::task::spawn_blocking(move || crate::icons::open(&path)).await;
+        }
+    }
+    if let Some(code) = crate::icons::lua()
+        && let Err(err) = nvim.exec_lua(code, vec![]).await
+    {
+        log::warn!("icons script failed: {err}");
+    }
+    if let Some(msg) = crate::icons::failure() {
+        let _ = nvim
+            .exec_lua("vim.notify((...), vim.log.levels.WARN)", vec![msg.into()])
+            .await;
+    }
     let ignored = std::mem::take(&mut *crate::config::IGNORED.lock().unwrap());
     if !ignored.is_empty() {
         let more = match ignored.len() {

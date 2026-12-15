@@ -28,6 +28,7 @@ pub struct Atlas {
     glyphs: HashMap<CacheKey, Option<AtlasGlyph>>,
     drawn: HashMap<char, AtlasGlyph>,
     images: HashMap<FitKey, AtlasGlyph>,
+    icons: HashMap<(u16, u32), Option<AtlasGlyph>>,
     cursor_x: u32,
     cursor_y: u32,
     shelf_height: u32,
@@ -56,6 +57,7 @@ impl Atlas {
             glyphs: HashMap::new(),
             drawn: HashMap::new(),
             images: HashMap::new(),
+            icons: HashMap::new(),
             cursor_x: 0,
             cursor_y: 0,
             shelf_height: 0,
@@ -66,6 +68,7 @@ impl Atlas {
         self.glyphs.clear();
         self.drawn.clear();
         self.images.clear();
+        self.icons.clear();
         self.cursor_x = 0;
         self.cursor_y = 0;
         self.shelf_height = 0;
@@ -121,6 +124,26 @@ impl Atlas {
             ..glyph
         };
         self.images.insert(key, glyph);
+        Ok(glyph)
+    }
+
+    pub fn get_icon(
+        &mut self,
+        icon: u16,
+        px: u32,
+        queue: &wgpu::Queue,
+    ) -> Result<Option<AtlasGlyph>, AtlasFull> {
+        if let Some(glyph) = self.icons.get(&(icon, px)) {
+            return Ok(*glyph);
+        }
+        let glyph = match crate::icons::rasterize(icon, px) {
+            Some(rgba) => Some(AtlasGlyph {
+                coverage: Coverage::Color,
+                ..self.upload_rgba(&rgba, px, px, queue)?
+            }),
+            None => None,
+        };
+        self.icons.insert((icon, px), glyph);
         Ok(glyph)
     }
 
