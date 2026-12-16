@@ -80,7 +80,9 @@ fn character(key_char: char, text: Option<&str>, mods: Mods) -> String {
     {
         return escape_text(text);
     }
-    let prefix = mods.prefix(key_char == ' ');
+    let ctrl_shift_letter = mods.ctrl && mods.shift && key_char.is_ascii_alphabetic();
+    let key_char = if ctrl_shift_letter { key_char.to_ascii_uppercase() } else { key_char };
+    let prefix = mods.prefix(key_char == ' ' || ctrl_shift_letter);
     if prefix.is_empty() {
         return escape_text(key_char.encode_utf8(&mut [0; 4]));
     }
@@ -199,8 +201,14 @@ mod tests {
                 }
             )
             .as_deref(),
-            Some("<C-X>")
+            Some("<C-S-X>")
         );
+        let ctrl_shift = Mods {
+            shift: true,
+            ..CTRL
+        };
+        assert_eq!(t(ch("l"), Some("\u{c}"), ctrl_shift).as_deref(), Some("<C-S-L>"));
+        assert_eq!(t(ch("X"), None, CTRL).as_deref(), Some("<C-X>"));
         assert_eq!(t(ch("j"), Some("j"), ALT).as_deref(), Some("<A-j>"));
         assert_eq!(t(ch("<"), None, CTRL).as_deref(), Some("<C-lt>"));
         assert_eq!(
