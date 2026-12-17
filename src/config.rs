@@ -2,6 +2,20 @@ use anyhow::{Context, Result, bail};
 
 use crate::renderer::raster::Antialias;
 
+pub const KEYS: [(&str, &str); 7] = [
+    ("key-paste", "<C-S-V>"),
+    ("key-preview", "<C-S-M>"),
+    ("key-new-window", "<C-S-N>"),
+    ("key-zoom-in", "<C-+> <C-=>"),
+    ("key-zoom-out", "<C-->"),
+    ("key-zoom-reset", "<C-0>"),
+    ("key-maximize", "<A-CR>"),
+];
+
+fn key_option(name: &str) -> Option<usize> {
+    KEYS.iter().position(|(n, _)| *n == name)
+}
+
 #[derive(Debug, Clone)]
 pub struct Config {
     pub log_filter: String,
@@ -23,6 +37,7 @@ pub struct Config {
     pub floating_shadow: bool,
     pub ui_img: bool,
     pub icons: Option<String>,
+    pub keys: [String; KEYS.len()],
     pub multicursor: bool,
     pub backdrop: f32,
     pub touchpad_speed: f32,
@@ -104,6 +119,7 @@ impl Default for Config {
             floating_shadow: true,
             ui_img: true,
             icons: None,
+            keys: KEYS.map(|(_, keys)| keys.to_string()),
             multicursor: true,
             backdrop: 0.3,
             touchpad_speed: 3.5,
@@ -144,6 +160,9 @@ usage: nvright [options] [file...] [-- arguments for nvim]
   --no-multigrid          everything on a single grid (no ext_multigrid)
   --no-floating-shadow    no shadow under floating windows
   --no-ui-img             leave vim.ui.img alone (Neovim 0.13+), images from it won't show
+  --key-<action> <keys>   GUI shortcuts in Neovim notation, none = leave the key to
+                          Neovim. Actions: paste, preview, new-window, zoom-in,
+                          zoom-out, zoom-reset, maximize (e.g. --key-maximize <F11>)
   --no-multicursor        leave Neovim 0.13 multicursors as highlighted cells
   --backdrop <0-1>        dimming behind a focused float, 0 = off (default: 0.3)
   --touchpad-speed <n>    lines per cell height of finger travel, where the touchpad
@@ -317,7 +336,18 @@ impl Config {
         self.set_flag(key, on)
     }
 
+    pub fn shortcut(&self, pressed: &str) -> Option<&'static str> {
+        let i = self.keys.iter().position(|keys| {
+            keys.split_whitespace()
+                .any(|k| k.eq_ignore_ascii_case(pressed))
+        })?;
+        Some(&KEYS[i].0["key-".len()..])
+    }
+
     pub fn get(&self, key: &str) -> Option<String> {
+        if let Some(i) = key_option(key) {
+            return Some(self.keys[i].clone());
+        }
         let opt = |v: &Option<String>| v.clone().unwrap_or_default();
         let num = |v: Option<f32>| v.map(|n| n.to_string()).unwrap_or_default();
         Some(match key {
@@ -368,6 +398,10 @@ impl Config {
 
     pub fn reset(&mut self, key: &str) {
         let d = Self::default();
+        if let Some(i) = key_option(key) {
+            self.keys[i] = KEYS[i].1.to_string();
+            return;
+        }
         match key {
             "font" => self.font = d.font,
             "font-size" => self.font_size = d.font_size,
@@ -407,6 +441,10 @@ impl Config {
     }
 
     fn set(&mut self, key: &str, value: &str) -> Result<()> {
+        if let Some(i) = key_option(key) {
+            self.keys[i] = value.to_string();
+            return Ok(());
+        }
         match key {
             "log" => self.log_filter = value.to_string(),
             "present-mode" => self.present_mode = Some(parse_present_mode(value)?),
@@ -642,6 +680,22 @@ mod tests {
         assert_eq!(parse_rgb("#1e1e2e").unwrap(), [0x1e, 0x1e, 0x2e]);
         assert_eq!(parse_rgb("ff0080").unwrap(), [0xff, 0x00, 0x80]);
         assert!(parse_rgb("#fff").is_err());
+    }
+
+    #[test]
+    fn shortcuts_can_be_moved_or_dropped() {
+        let mut c = Config::default();
+        assert_eq!(c.shortcut("<C-S-V>"), Some("paste"));
+        assert_eq!(c.shortcut("<C-=>"), Some("zoom-in"));
+        assert_eq!(c.shortcut("<c-+>"), Some("zoom-in"));
+        assert_eq!(c.shortcut("<C-x>"), None);
+        c.set_value("key-maximize", "<F11>").unwrap();
+        c.set_value("key-zoom-reset", "none").unwrap();
+        assert_eq!(c.shortcut("<F11>"), Some("maximize"));
+        assert_eq!(c.shortcut("<A-CR>"), None);
+        assert_eq!(c.shortcut("<C-0>"), None);
+        c.reset("key-maximize");
+        assert_eq!(c.shortcut("<A-CR>"), Some("maximize"));
     }
 
     #[test]

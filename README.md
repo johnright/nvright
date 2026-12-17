@@ -186,6 +186,7 @@ Started from a WSL terminal, Neovim opens in the current folder of that distro.
 | `--preview-font <family>` | Segoe UI | font of the markdown preview |
 | `--preview-font-size <pt>` | the editor font size | text size of the markdown preview |
 | `--no-floating-shadow` | | no shadows under floating windows |
+| `--key-<action> <keys>` | see below | GUI shortcuts, in Neovim notation; `none` leaves the key to Neovim |
 | `--icons <theme>` | off | file icons drawn as images: `symbols`, or the folder of a VS Code icon theme (mini.icons or nvim-web-devicons) |
 | `--no-ui-img` | | leave `vim.ui.img` to Neovim (0.13+) |
 | `--no-multicursor` | | draw Neovim 0.13 multicursors as plain highlights, not as cursors |
@@ -292,6 +293,17 @@ These are handled by the GUI and never reach Neovim:
   at the line if there is one (`src/main.rs:12:5`, `app.ts(40,7)`). Works on
   compiler output in a `:terminal` too: relative paths are looked up from the
   shell's current folder.
+
+The keyboard ones can be moved or given back to Neovim, with one option
+each: `key-paste`, `key-preview`, `key-new-window`, `key-zoom-in`,
+`key-zoom-out`, `key-zoom-reset`, `key-maximize`. The value is one or more
+keys in Neovim notation, `none` turns the shortcut off:
+
+```toml
+key-maximize = "<F11>"
+key-zoom-in = "<C-+> <C-=>"
+key-zoom-reset = "none"
+```
 
 ## Measuring latency
 

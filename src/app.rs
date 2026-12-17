@@ -7,8 +7,8 @@ use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
-use winit::keyboard::{Key, KeyCode, NamedKey, PhysicalKey};
 use winit::window::{CursorIcon, Fullscreen, Window, WindowId};
+use winit::keyboard::PhysicalKey;
 
 use cosmic_text::FontSystem;
 use tokio::sync::mpsc::UnboundedSender;
@@ -601,35 +601,30 @@ impl App {
         self.refresh_font();
     }
 
-    fn shortcut(&mut self, key: &KeyEvent) -> bool {
+    fn shortcut(&mut self, key: &KeyEvent, keys: Option<&str>) -> bool {
         if key.state != ElementState::Pressed {
             return false;
         }
-        let m = self.mods;
-        let ctrl_only = m.ctrl && !m.alt && !m.logo;
-        if ctrl_only && m.shift && key.physical_key == PhysicalKey::Code(KeyCode::KeyV) {
-            self.paste_clipboard();
-            return true;
-        }
-        if ctrl_only && m.shift && key.physical_key == PhysicalKey::Code(KeyCode::KeyM) {
-            if !key.repeat {
+        let latin = match key.physical_key {
+            PhysicalKey::Code(code) => input::latin_letter(code, self.mods),
+            _ => None,
+        };
+        let action = [keys, latin.as_deref()]
+            .into_iter()
+            .flatten()
+            .find_map(|k| self.config.shortcut(k));
+        match action {
+            Some("paste") => self.paste_clipboard(),
+            Some("preview") if !key.repeat => {
                 self.send(NvimCommand::Lua(crate::preview::TOGGLE.to_string(), vec![]));
             }
-            return true;
-        }
-        if ctrl_only && m.shift && key.physical_key == PhysicalKey::Code(KeyCode::KeyN) {
-            if !key.repeat {
+            Some("new-window") if !key.repeat => {
                 self.send(NvimCommand::Lua(crate::distros::NEW.to_string(), vec![]));
             }
-            return true;
-        }
-        match &key.logical_key {
-            Key::Character(c) if ctrl_only && (c == "+" || c == "=") => {
-                self.set_zoom(self.zoom * ZOOM_STEP)
-            }
-            Key::Character(c) if ctrl_only && c == "-" => self.set_zoom(self.zoom / ZOOM_STEP),
-            Key::Character(c) if ctrl_only && c == "0" => self.set_zoom(1.0),
-            Key::Named(NamedKey::Enter) if m.alt && !m.ctrl && !m.logo && !key.repeat => {
+            Some("zoom-in") => self.set_zoom(self.zoom * ZOOM_STEP),
+            Some("zoom-out") => self.set_zoom(self.zoom / ZOOM_STEP),
+            Some("zoom-reset") => self.set_zoom(1.0),
+            Some("maximize") if !key.repeat => {
                 if let Some(window) = &self.window {
                     if window.fullscreen().is_some() {
                         window.set_fullscreen(None::<Fullscreen>);
@@ -638,7 +633,8 @@ impl App {
                     }
                 }
             }
-            _ => return false,
+            Some(_) => {}
+            None => return false,
         }
         true
     }
@@ -1227,7 +1223,7 @@ impl ApplicationHandler<UserEvent> for App {
                     log::debug!(target: "nvright::keys", "  (synthetic event, ignored)");
                     return;
                 }
-                if self.shortcut(key) {
+                if self.shortcut(key, keys.as_deref()) {
                     return;
                 }
                 if let Some(keys) = keys {

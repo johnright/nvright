@@ -96,6 +96,12 @@ fn character(key_char: char, text: Option<&str>, mods: Mods) -> String {
     format!("<{prefix}{name}>")
 }
 
+pub fn latin_letter(code: winit::keyboard::KeyCode, mods: Mods) -> Option<String> {
+    let name = format!("{code:?}");
+    let letter = name.strip_prefix("Key")?.chars().next()?.to_ascii_lowercase();
+    (mods.ctrl || mods.alt || mods.logo).then(|| character(letter, None, mods))
+}
+
 fn escape_text(text: &str) -> String {
     text.replace('<', "<lt>")
 }
@@ -261,5 +267,17 @@ mod tests {
             Some("<F5>")
         );
         assert_eq!(t(Key::Named(NamedKey::Shift), None, SHIFT), None);
+    }
+
+    #[test]
+    fn shortcuts_on_other_layouts() {
+        use winit::keyboard::KeyCode;
+        let ctrl_shift = Mods {
+            shift: true,
+            ..CTRL
+        };
+        assert_eq!(latin_letter(KeyCode::KeyV, ctrl_shift).as_deref(), Some("<C-S-V>"));
+        assert_eq!(latin_letter(KeyCode::KeyV, Mods::default()), None);
+        assert_eq!(latin_letter(KeyCode::Digit1, CTRL), None);
     }
 }
