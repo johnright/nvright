@@ -62,6 +62,7 @@ pub const OPTIONS: &[Opt] = &[
     opt("key-zoom-out", Kind::Text, true, ""),
     opt("key-zoom-reset", Kind::Text, true, ""),
     opt("key-maximize", Kind::Text, true, ""),
+    opt("key-fullscreen", Kind::Text, true, "no title bar, no taskbar, e.g. <F11>"),
     opt("icons", Kind::Text, false, "symbols, or the folder of a VS Code icon theme"),
     opt("shell", Kind::Text, false, "login shell nvim starts from"),
     opt("nvim", Kind::Text, false, "nvim to run, e.g. a nightly build"),

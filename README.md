@@ -277,6 +277,8 @@ These are handled by the GUI and never reach Neovim:
 
 - `Ctrl` + `+` / `-` / `0`, `Ctrl` + mouse wheel: zoom;
 - `Alt` + `Enter`: maximize / restore;
+- fullscreen, without the title bar and over the taskbar, has no key until you
+  give it one (`key-fullscreen = "<F11>"`): F11 is a common debugger mapping;
 - `Ctrl` + `Shift` + `V`: paste the Windows clipboard in any mode. In a
   `:terminal` it is a bracketed paste, so multi-line commands are not run.
   An image is saved next to the current file and linked;
@@ -296,11 +298,11 @@ These are handled by the GUI and never reach Neovim:
 
 The keyboard ones can be moved or given back to Neovim, with one option
 each: `key-paste`, `key-preview`, `key-new-window`, `key-zoom-in`,
-`key-zoom-out`, `key-zoom-reset`, `key-maximize`. The value is one or more
-keys in Neovim notation, `none` turns the shortcut off:
+`key-zoom-out`, `key-zoom-reset`, `key-maximize`, `key-fullscreen`. The value
+is one or more keys in Neovim notation, `none` turns the shortcut off:
 
 ```toml
-key-maximize = "<F11>"
+key-fullscreen = "<F11>"
 key-zoom-in = "<C-+> <C-=>"
 key-zoom-reset = "none"
 ```

@@ -2,7 +2,7 @@ use anyhow::{Context, Result, bail};
 
 use crate::renderer::raster::Antialias;
 
-pub const KEYS: [(&str, &str); 7] = [
+pub const KEYS: [(&str, &str); 8] = [
     ("key-paste", "<C-S-V>"),
     ("key-preview", "<C-S-M>"),
     ("key-new-window", "<C-S-N>"),
@@ -10,6 +10,7 @@ pub const KEYS: [(&str, &str); 7] = [
     ("key-zoom-out", "<C-->"),
     ("key-zoom-reset", "<C-0>"),
     ("key-maximize", "<A-CR>"),
+    ("key-fullscreen", "none"),
 ];
 
 fn key_option(name: &str) -> Option<usize> {
@@ -162,7 +163,8 @@ usage: nvright [options] [file...] [-- arguments for nvim]
   --no-ui-img             leave vim.ui.img alone (Neovim 0.13+), images from it won't show
   --key-<action> <keys>   GUI shortcuts in Neovim notation, none = leave the key to
                           Neovim. Actions: paste, preview, new-window, zoom-in,
-                          zoom-out, zoom-reset, maximize (e.g. --key-maximize <F11>)
+                          zoom-out, zoom-reset, maximize, fullscreen (off by
+                          default, e.g. --key-fullscreen <F11>)
   --no-multicursor        leave Neovim 0.13 multicursors as highlighted cells
   --backdrop <0-1>        dimming behind a focused float, 0 = off (default: 0.3)
   --touchpad-speed <n>    lines per cell height of finger travel, where the touchpad
@@ -689,13 +691,16 @@ mod tests {
         assert_eq!(c.shortcut("<C-=>"), Some("zoom-in"));
         assert_eq!(c.shortcut("<c-+>"), Some("zoom-in"));
         assert_eq!(c.shortcut("<C-x>"), None);
-        c.set_value("key-maximize", "<F11>").unwrap();
+        c.set_value("key-maximize", "<F12>").unwrap();
         c.set_value("key-zoom-reset", "none").unwrap();
-        assert_eq!(c.shortcut("<F11>"), Some("maximize"));
+        assert_eq!(c.shortcut("<F12>"), Some("maximize"));
         assert_eq!(c.shortcut("<A-CR>"), None);
         assert_eq!(c.shortcut("<C-0>"), None);
         c.reset("key-maximize");
         assert_eq!(c.shortcut("<A-CR>"), Some("maximize"));
+        assert_eq!(c.shortcut("<F11>"), None);
+        c.set_value("key-fullscreen", "<F11>").unwrap();
+        assert_eq!(c.shortcut("<f11>"), Some("fullscreen"));
     }
 
     #[test]

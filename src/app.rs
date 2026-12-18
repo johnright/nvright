@@ -633,6 +633,12 @@ impl App {
                     }
                 }
             }
+            Some("fullscreen") if !key.repeat => {
+                if let Some(window) = &self.window {
+                    let on = window.fullscreen().is_none();
+                    window.set_fullscreen(on.then_some(Fullscreen::Borderless(None)));
+                }
+            }
             Some(_) => {}
             None => return false,
         }
@@ -1349,6 +1355,9 @@ impl ApplicationHandler<UserEvent> for App {
         let Some(window) = &self.window else { return };
         if self.config.hidden {
             return;
+        }
+        if window.fullscreen().is_some() {
+            window.set_fullscreen(None::<Fullscreen>);
         }
         #[cfg(windows)]
         let geometry = crate::window_state::normal_placement(window);
