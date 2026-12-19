@@ -91,7 +91,8 @@ The longer story is [on my blog](https://johnright.github.io/posts/nvright-laten
   `linespace`.
 - ext_multigrid, one grid per Neovim window. Floating windows get soft
   shadows, `winblend`/`pumblend` transparency and a dimmed backdrop when
-  focused.
+  focused. The splits without the cursor can be dimmed a little too
+  (`dim-inactive`, off by default).
 - On the Windows side: native title bar and icon, `background` following the Windows light/dark
   mode if you want (`system-theme`), Start menu shortcut, remembered
   window geometry (maximized too), no white flash on startup, full mouse
@@ -178,6 +179,7 @@ Started from a WSL terminal, Neovim opens in the current folder of that distro.
 | `--text-slide <ms>` | 0 | slide of the text after the cursor when typing mid-line |
 | `--float-animation <ms>` | 100 | floats fade in and rise a few pixels, 0 = off |
 | `--backdrop <0-1>` | 0.3 | dimming behind a focused floating window |
+| `--dim-inactive <0-1>` | 0 | dimming of the splits without the cursor |
 | `--touchpad-speed <n>` | 3.5 | lines scrolled per cell height of finger travel, where the touchpad scrolls in pixels (Linux) |
 | `--opacity <0.1-1>` | 1 | opacity of the default background, text stays opaque |
 | `--blur` | | acrylic blur behind a translucent window (Windows 11) |

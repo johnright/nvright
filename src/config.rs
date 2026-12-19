@@ -41,6 +41,7 @@ pub struct Config {
     pub keys: [String; KEYS.len()],
     pub multicursor: bool,
     pub backdrop: f32,
+    pub dim_inactive: f32,
     pub touchpad_speed: f32,
     pub opacity: f32,
     pub blur: bool,
@@ -123,6 +124,7 @@ impl Default for Config {
             keys: KEYS.map(|(_, keys)| keys.to_string()),
             multicursor: true,
             backdrop: 0.3,
+            dim_inactive: 0.0,
             touchpad_speed: 3.5,
             opacity: 1.0,
             blur: false,
@@ -167,6 +169,7 @@ usage: nvright [options] [file...] [-- arguments for nvim]
                           default, e.g. --key-fullscreen <F11>)
   --no-multicursor        leave Neovim 0.13 multicursors as highlighted cells
   --backdrop <0-1>        dimming behind a focused float, 0 = off (default: 0.3)
+  --dim-inactive <0-1>    dimming of the splits without the cursor, 0 = off (default: 0)
   --touchpad-speed <n>    lines per cell height of finger travel, where the touchpad
                           scrolls in pixels (Linux) (default: 3.5)
   --opacity <0.1-1>       opacity of the default background, text stays opaque (default: 1)
@@ -377,6 +380,7 @@ impl Config {
             "float-animation" => self.float_animation_ms.to_string(),
             "floating-shadow" => self.floating_shadow.to_string(),
             "backdrop" => self.backdrop.to_string(),
+            "dim-inactive" => self.dim_inactive.to_string(),
             "touchpad-speed" => self.touchpad_speed.to_string(),
             "opacity" => self.opacity.to_string(),
             "blur" => self.blur.to_string(),
@@ -419,6 +423,7 @@ impl Config {
             "float-animation" => self.float_animation_ms = d.float_animation_ms,
             "floating-shadow" => self.floating_shadow = d.floating_shadow,
             "backdrop" => self.backdrop = d.backdrop,
+            "dim-inactive" => self.dim_inactive = d.dim_inactive,
             "touchpad-speed" => self.touchpad_speed = d.touchpad_speed,
             "opacity" => self.opacity = d.opacity,
             "blur" => self.blur = d.blur,
@@ -501,6 +506,13 @@ impl Config {
                     .ok()
                     .filter(|b: &f32| (0.0..=1.0).contains(b))
                     .with_context(|| format!("invalid backdrop: {value} (0-1)"))?;
+            }
+            "dim-inactive" => {
+                self.dim_inactive = value
+                    .parse()
+                    .ok()
+                    .filter(|b: &f32| (0.0..=1.0).contains(b))
+                    .with_context(|| format!("invalid dim-inactive: {value} (0-1)"))?;
             }
             "opacity" => {
                 self.opacity = value

@@ -77,6 +77,9 @@ pub struct Renderer {
     floating_shadow: bool,
     backdrop: f32,
     backdrop_since: Option<Instant>,
+    dim_inactive: f32,
+    active_window: GridId,
+    dims: HashMap<GridId, Dim>,
     last_present: Option<Instant>,
     text_fade: Duration,
     float_animation: Duration,
@@ -209,6 +212,9 @@ impl Renderer {
             floating_shadow: config.floating_shadow,
             backdrop: config.backdrop,
             backdrop_since: None,
+            dim_inactive: config.dim_inactive,
+            active_window: MAIN_GRID,
+            dims: HashMap::new(),
             last_present: None,
             text_fade: Duration::from_millis(config.text_fade_ms),
             float_animation: Duration::from_millis(config.float_animation_ms),
@@ -662,6 +668,7 @@ impl Renderer {
         self.scroll_duration = Duration::from_millis(config.scroll_animation_ms);
         self.floating_shadow = config.floating_shadow;
         self.backdrop = config.backdrop;
+        self.dim_inactive = config.dim_inactive;
         self.text_fade = Duration::from_millis(config.text_fade_ms);
         self.float_animation = Duration::from_millis(config.float_animation_ms);
         self.text_slide = Duration::from_millis(config.text_slide_ms);
@@ -895,7 +902,23 @@ impl Renderer {
             .placements
             .get(&cursor.grid)
             .is_some_and(|p| p.shadow && !p.hidden);
-        let (veil, fading) = self.backdrop_level(in_float && !plugin_backdrop, now);
+        let (veil, mut fading) = self.backdrop_level(in_float && !plugin_backdrop, now);
+        let is_window =
+            |id: GridId| state.placements.get(&id).is_some_and(|p| p.layer == Layer::Window && !p.hidden);
+        let windows: Vec<GridId> = order.iter().map(|o| o.0).filter(|&id| is_window(id)).collect();
+        if windows.contains(&cursor.grid) {
+            self.active_window = cursor.grid;
+        }
+        let dimming =
+            self.dim_inactive > 0.0 && windows.len() > 1 && windows.contains(&self.active_window);
+        self.dims.retain(|id, _| windows.contains(id));
+        for &id in &windows {
+            let on = dimming && id != self.active_window;
+            let dim = self.dims.entry(id).or_insert(Dim { on: false, from: 0.0, since: None });
+            if dim.on != on {
+                *dim = Dim { on, from: dim.level(now), since: Some(now) };
+            }
+        }
         log::trace!(
             "backdrop: cursor g{} in_float={in_float} plugin={plugin_backdrop} veil={veil:.2} positions={:?}",
             cursor.grid,
@@ -1165,6 +1188,20 @@ impl Renderer {
                     state,
                     now,
                 );
+            }
+
+            if let Some(dim) = self.dims.get(&id) {
+                let level = dim.level(now);
+                fading |= dim.moving(now);
+                if level > 0.0 {
+                    let start = self.instances.len() as u32;
+                    self.instances.push(veil_quad(self.dim_inactive * level));
+                    self.segments.push(Segment {
+                        range: start..self.instances.len() as u32,
+                        scissor: Some(scissor(ox, oy, gw, gh)),
+                        replace: false,
+                    });
+                }
             }
 
             if id == cursor.grid && cursor.row < grid.height() && cursor.col < grid.width() {
@@ -1551,6 +1588,31 @@ fn push_scrollbar(
         scissor: Some(scissor(x, y, w, h)),
         replace: false,
     });
+}
+
+const DIM_FADE: f32 = 0.15;
+
+struct Dim {
+    on: bool,
+    from: f32,
+    since: Option<Instant>,
+}
+
+impl Dim {
+    fn progress(&self, now: Instant) -> f32 {
+        self.since.map_or(1.0, |since| {
+            (now.saturating_duration_since(since).as_secs_f32() / DIM_FADE).min(1.0)
+        })
+    }
+
+    fn level(&self, now: Instant) -> f32 {
+        let to = if self.on { 1.0 } else { 0.0 };
+        self.from + (to - self.from) * self.progress(now)
+    }
+
+    fn moving(&self, now: Instant) -> bool {
+        self.progress(now) < 1.0
+    }
 }
 
 fn fade_alpha(elapsed: Duration, duration: Duration) -> f32 {

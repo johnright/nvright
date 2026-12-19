@@ -45,7 +45,7 @@ Nothing here is a promise, and anything that makes typing slower or text worse w
 - [ ] LSP and other progress on the taskbar button, red dot for errors
 - [x] file icons drawn as images: Symbols built in, or any VS Code icon theme
 - [x] real fullscreen, no title bar and no taskbar
-- [ ] the splits without the cursor dimmed a little
+- [x] the splits without the cursor dimmed a little
 - [ ] the selected lines copied as an image
 - [ ] something to see where the cursor lands after a jump
 - [ ] the taskbar button flashing when a long terminal job ends in the background
