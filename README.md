@@ -10,7 +10,7 @@ DirectWrite and Neovim runs in your WSL distro, or a native `nvim.exe` if
 there's no WSL. On Linux it starts the `nvim` on your `PATH`. Your usual config
 and plugins either way.
 
-![Demo: cursor trail, smooth scrolling, typing, multicursors, the file picker, the markdown preview and an image in a buffer](assets/screenshots/demo.gif)
+![Demo: cursor trail, smooth scrolling, typing, multicursors, the explorer with file icons, a dimmed split, the file picker, the markdown preview and an image in a buffer](assets/screenshots/demo.gif)
 
 ![Code view](assets/screenshots/code.png)
 
