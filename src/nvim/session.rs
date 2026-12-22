@@ -241,6 +241,9 @@ async fn install_lua(nvim: nvim_rs::Neovim<Writer>, lua: LuaFeatures) {
     if lua.recent && let Err(err) = nvim.exec_lua(crate::jumplist::LUA, vec![id.into()]).await {
         log::warn!("recent files not tracked: {err}");
     }
+    if let Err(err) = nvim.exec_lua(SHOT, vec![id.into()]).await {
+        log::warn!(":NvrightShot not installed: {err}");
+    }
     if let Err(err) = nvim.exec_lua(crate::kitty::LUA, vec![id.into()]).await {
         log::warn!("kitty graphics not set up in nvim: {err}");
     }
@@ -377,6 +380,7 @@ pub struct LuaFeatures {
 }
 
 const MCURSOR: &str = include_str!("../mcursor.lua");
+const SHOT: &str = include_str!("../shot.lua");
 
 async fn forward_stderr(stderr: ChildStderr) {
     let mut lines = BufReader::new(stderr).lines();

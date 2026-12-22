@@ -101,6 +101,95 @@ pub fn read() -> Option<Clip> {
     None
 }
 
+pub const SAVE_SHOT: &str = r#"
+local png, file = ...
+file = vim.fn.fnamemodify(vim.fn.expand(file), ':p')
+local f, err = io.open(file, 'wb')
+if not f then
+  return vim.notify('NvrightShot: ' .. err, vim.log.levels.ERROR)
+end
+f:write(png)
+f:close()
+vim.notify('saved ' .. vim.fn.fnamemodify(file, ':~'))
+"#;
+
+#[cfg(windows)]
+pub fn write_image(png: &[u8], image: &image::RgbImage) -> Result<(), String> {
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::DataExchange::{
+        CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+    };
+    use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
+    use windows::Win32::System::Ole::CF_DIB;
+    use windows::core::w;
+
+    let (width, height) = image.dimensions();
+    let stride = (width as usize * 3).next_multiple_of(4);
+    let mut dib = Vec::with_capacity(40 + stride * height as usize);
+    dib.extend_from_slice(&40u32.to_le_bytes());
+    dib.extend_from_slice(&(width as i32).to_le_bytes());
+    dib.extend_from_slice(&(height as i32).to_le_bytes());
+    dib.extend_from_slice(&1u16.to_le_bytes());
+    dib.extend_from_slice(&24u16.to_le_bytes());
+    dib.extend_from_slice(&[0; 24]);
+    for row in image.rows().rev() {
+        let start = dib.len();
+        for px in row {
+            dib.extend_from_slice(&[px[2], px[1], px[0]]);
+        }
+        dib.resize(start + stride, 0);
+    }
+
+    let put = |format: u32, bytes: &[u8]| -> Result<(), String> {
+        unsafe {
+            let global = GlobalAlloc(GMEM_MOVEABLE, bytes.len()).map_err(|e| e.to_string())?;
+            let ptr = GlobalLock(global) as *mut u8;
+            if ptr.is_null() {
+                return Err("out of memory".into());
+            }
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len());
+            let _ = GlobalUnlock(global);
+            SetClipboardData(format, Some(HANDLE(global.0))).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    };
+    unsafe { OpenClipboard(None) }.map_err(|_| "the clipboard is held by another program".to_string())?;
+    let result = unsafe { EmptyClipboard() }
+        .map_err(|e| e.to_string())
+        .and_then(|()| put(unsafe { RegisterClipboardFormatW(w!("PNG")) }, png))
+        .and_then(|()| put(CF_DIB.0 as u32, &dib));
+    let _ = unsafe { CloseClipboard() };
+    result
+}
+
+#[cfg(not(windows))]
+pub fn write_image(png: &[u8], _image: &image::RgbImage) -> Result<(), String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let tools: [&[&str]; 2] = [
+        &["wl-copy", "--type", "image/png"],
+        &["xclip", "-selection", "clipboard", "-t", "image/png"],
+    ];
+    for tool in tools {
+        let Ok(mut child) = Command::new(tool[0])
+            .args(&tool[1..])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        else {
+            continue;
+        };
+        let sent = child.stdin.take().is_some_and(|mut stdin| stdin.write_all(png).is_ok());
+        if sent {
+            std::thread::spawn(move || child.wait());
+            return Ok(());
+        }
+    }
+    Err("needs wl-copy or xclip to reach the clipboard, or give a file name".into())
+}
+
 pub const FROM_NVIM: &str = "vim.api.nvim_paste(vim.fn.getreg('+'), true, -1)";
 
 #[cfg_attr(not(windows), allow(dead_code))]

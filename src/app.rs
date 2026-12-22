@@ -53,6 +53,11 @@ pub enum UserEvent {
     JumpListRemoved(Vec<String>),
     Wallpaper(Result<image::RgbaImage, String>),
     Spawn(String),
+    Shot {
+        cells: [u32; 4],
+        file: Option<String>,
+        lines: u32,
+    },
     Settings(SettingsRequest, tokio::sync::oneshot::Sender<rmpv::Value>),
 }
 
@@ -89,6 +94,7 @@ pub struct App {
     bar_drag: Option<u64>,
     bar_sent: Option<u64>,
     recent: Option<crate::jumplist::Recent>,
+    shot: Option<(Option<String>, u32)>,
     jump_proxy: EventLoopProxy<UserEvent>,
     cover: (u32, u32),
     last_mouse_cell: Option<(u64, u64)>,
@@ -192,6 +198,7 @@ impl App {
             bar_drag: None,
             bar_sent: None,
             recent: None,
+            shot: None,
             jump_proxy,
             cover: (0, 0),
             last_mouse_cell: None,
@@ -756,6 +763,30 @@ impl App {
         ));
     }
 
+    fn deliver_shot(&mut self, image: image::RgbImage) {
+        let Some((file, lines)) = self.shot.take() else {
+            return;
+        };
+        let mut png = Vec::new();
+        if let Err(err) = image.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png) {
+            return log::warn!("shot: {err}");
+        }
+        let say = |text: String| NvimCommand::Lua("vim.notify(...)".into(), vec![text.into()]);
+        let what = if lines == 1 { "1 line".to_string() } else { format!("{lines} lines") };
+        let command = match file {
+            Some(file) => NvimCommand::Lua(
+                crate::clipboard::SAVE_SHOT.into(),
+                vec![rmpv::Value::Binary(png), file.into()],
+            ),
+            None if self.config.hidden => return log::info!("hidden, not touching the clipboard"),
+            None => match crate::clipboard::write_image(&png, &image) {
+                Ok(()) => say(format!("copied {what} as an image")),
+                Err(err) => say(format!("NvrightShot: {err}")),
+            },
+        };
+        self.send(command);
+    }
+
     fn dump_dirty_rows(&self) {
         let mut ids: Vec<_> = self.state.grids.keys().copied().collect();
         ids.sort_unstable();
@@ -1317,6 +1348,7 @@ impl ApplicationHandler<UserEvent> for App {
             WindowEvent::RedrawRequested => {
                 let result = renderer.render(&mut self.state, &self.preview);
                 self.animating = renderer.animating();
+                let shot = renderer.take_shot();
                 for key in renderer.take_missing_images() {
                     self.kitty.fit(key);
                 }
@@ -1344,6 +1376,9 @@ impl ApplicationHandler<UserEvent> for App {
                     }
                     Ok(None) => {}
                     Err(err) => return self.fail(event_loop, err),
+                }
+                if let Some(image) = shot {
+                    self.deliver_shot(image);
                 }
                 self.show_when_ready(presented);
             }
@@ -1458,6 +1493,13 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             UserEvent::Recent(_) => {}
+            UserEvent::Shot { cells, file, lines } => {
+                if let (Some(renderer), Some(window)) = (&mut self.renderer, &self.window) {
+                    renderer.request_shot(cells);
+                    self.shot = Some((file, lines));
+                    window.request_redraw();
+                }
+            }
             UserEvent::Spawn(distro) if !self.config.hidden => crate::distros::spawn(&distro),
             UserEvent::Spawn(distro) => log::info!("hidden, not opening a window in {distro}"),
             UserEvent::JumpListRemoved(removed) => {

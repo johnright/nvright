@@ -86,6 +86,10 @@ The longer story is [on my blog](https://johnright.github.io/posts/nvright-laten
 - A scrollbar over the right edge of each window, shown while scrolling or
   under the mouse, with marks for search matches, diagnostics and gitsigns
   hunks. Drag it or click the track to jump.
+- `:NvrightShot` copies lines as an image, in your font and colors and
+  without the cursor: select some code, `:'<,'>NvrightShot`, paste it in a
+  chat or a slide. `:NvrightShot code.png` saves a file instead. Only the
+  lines on screen end up in it.
 - **Box drawing** characters and block elements are drawn by the GUI to fill
   the cell, so borders, tree guides and the Neovim logo stay joined with any
   `linespace`.

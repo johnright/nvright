@@ -58,6 +58,9 @@ pub struct Renderer {
     background: u32,
     opacity: f32,
     snapshot: Option<std::path::PathBuf>,
+    shot: Option<[u32; 4]>,
+    shot_image: Option<image::RgbImage>,
+    plain: bool,
     bars: HashMap<GridId, crate::scrollbar::Bar>,
     bar_hover: Option<(GridId, bool)>,
     record: Option<crate::snapshot::Recorder>,
@@ -193,6 +196,9 @@ impl Renderer {
             background: (r as u32) << 16 | (g as u32) << 8 | b as u32,
             opacity: config.opacity,
             snapshot: None,
+            shot: None,
+            shot_image: None,
+            plain: false,
             bars: HashMap::new(),
             bar_hover: None,
             record: crate::snapshot::Recorder::from_env(),
@@ -425,13 +431,21 @@ impl Renderer {
         preview: &Preview,
     ) -> Result<Option<FrameTimings>> {
         let start = Instant::now();
-        let Frame::Ready(frame) = self.gpu.acquire()? else {
-            state.changes.clear();
-            self.scrolling.clear();
-            self.fades.clear();
-            self.slides.clear();
-            self.animating = false;
-            return Ok(None);
+        let shot = self.shot.take();
+        self.plain = shot.is_some();
+        let frame = match shot {
+            Some(_) => None,
+            None => match self.gpu.acquire()? {
+                Frame::Ready(frame) => Some(frame),
+                Frame::Skip => {
+                    state.changes.clear();
+                    self.scrolling.clear();
+                    self.fades.clear();
+                    self.slides.clear();
+                    self.animating = false;
+                    return Ok(None);
+                }
+            },
         };
         let acquired = Instant::now();
         self.frame += 1;
@@ -521,9 +535,27 @@ impl Renderer {
         }
         let image_textures = self.upload_preview_images(preview, screen, acquired);
 
-        let view = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
+        let target = shot.map(|_| {
+            self.gpu.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("shot"),
+                size: wgpu::Extent3d {
+                    width: self.gpu.surface_config.width,
+                    height: self.gpu.surface_config.height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: self.gpu.surface_config.format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+                view_formats: &[],
+            })
+        });
+        let Some(texture) = target.as_ref().or(frame.as_ref().map(|f| &f.texture)) else {
+            return Ok(None);
+        };
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let opacity = if self.plain { 1.0 } else { self.opacity };
         let mut encoder = self
             .gpu
             .device
@@ -538,7 +570,7 @@ impl Renderer {
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(to_wgpu_color(self.background, self.opacity)),
+                        load: wgpu::LoadOp::Clear(to_wgpu_color(self.background, opacity)),
                         store: wgpu::StoreOp::Store,
                     },
                 })],
@@ -548,7 +580,8 @@ impl Renderer {
                 self.gpu.surface_config.width,
                 self.gpu.surface_config.height,
             ];
-            match self.wallpaper.as_ref().and_then(|w| Some((&w.texture, w.quad?))) {
+            let wallpaper = self.wallpaper.as_ref().filter(|_| !self.plain);
+            match wallpaper.and_then(|w| Some((&w.texture, w.quad?))) {
                 Some((texture, quad)) => {
                     self.images
                         .draw_one(&mut pass, texture, quad, [0, 0, size[0], size[1]], size);
@@ -598,6 +631,15 @@ impl Renderer {
                 self.pipeline.draw(&mut pass, &[glyphs], size);
             }
         }
+        let Some(frame) = frame else {
+            if let (Some(cells), Some(target)) = (shot, &target) {
+                let (buffer, stride) = self.copy_frame(&mut encoder, target);
+                self.gpu.queue.submit([encoder.finish()]);
+                self.shot_image = self.read_shot(&buffer, stride, cells);
+            }
+            self.animating = true;
+            return Ok(None);
+        };
         let snapshot = self.snapshot.take();
         let readback = (snapshot.is_some() || self.record.is_some())
             .then(|| self.copy_frame(&mut encoder, &frame.texture));
@@ -799,6 +841,53 @@ impl Renderer {
         self.snapshot = Some(path);
     }
 
+    pub fn request_shot(&mut self, cells: [u32; 4]) {
+        self.shot = Some(cells);
+    }
+
+    pub fn take_shot(&mut self) -> Option<image::RgbImage> {
+        self.shot_image.take()
+    }
+
+    fn read_shot(&self, buffer: &wgpu::Buffer, stride: u32, cells: [u32; 4]) -> Option<image::RgbImage> {
+        let m = self.fonts.metrics;
+        let (sw, sh) = (self.gpu.surface_config.width, self.gpu.surface_config.height);
+        let [row, col, rows, cols] = cells.map(|c| c as f32);
+        let (x0, y0) = ((col * m.width).round() as u32, (row * m.height).round() as u32);
+        let x1 = (((col + cols) * m.width).round() as u32).min(sw);
+        let y1 = (((row + rows) * m.height).round() as u32).min(sh);
+        if x0 >= x1 || y0 >= y1 {
+            return None;
+        }
+        let slice = buffer.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |_| {});
+        let _ = self.gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        let data = match slice.get_mapped_range() {
+            Ok(data) => data,
+            Err(err) => {
+                log::warn!("mapping the frame: {err:?}");
+                return None;
+            }
+        };
+        let bgr = matches!(
+            self.gpu.surface_config.format,
+            wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
+        );
+        let pad = (m.height * 0.6).round() as u32;
+        let bg = self.background;
+        let fill = image::Rgb([(bg >> 16) as u8, (bg >> 8) as u8, bg as u8]);
+        let mut out = image::RgbImage::from_pixel(x1 - x0 + 2 * pad, y1 - y0 + 2 * pad, fill);
+        for y in y0..y1 {
+            let line = &data[(y * stride) as usize..];
+            for x in x0..x1 {
+                let px = &line[(x * 4) as usize..(x * 4 + 3) as usize];
+                let rgb = if bgr { [px[2], px[1], px[0]] } else { [px[0], px[1], px[2]] };
+                out.put_pixel(x - x0 + pad, y - y0 + pad, image::Rgb(rgb));
+            }
+        }
+        Some(out)
+    }
+
     fn copy_frame(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -886,6 +975,8 @@ impl Renderer {
         self.floats_moving = false;
         self.open_floats(order, state, now);
         let cursor = state.cursor;
+        let plain = self.plain;
+        let opacity = if plain { 1.0 } else { self.opacity };
         let mut cursor_at: Option<(f32, f32, f32, Vec<Instance>)> = None;
 
         let main_size = state.grids.get(&MAIN_GRID).map(|g| (g.width(), g.height()));
@@ -1035,7 +1126,7 @@ impl Renderer {
                     &mut self.instances,
                     &mut self.segments,
                     self.background,
-                    self.opacity,
+                    opacity,
                     [ox, oy, gw, gh],
                 );
             }
@@ -1135,7 +1226,7 @@ impl Renderer {
                     &mut self.instances,
                     &mut self.segments,
                     self.background,
-                    self.opacity,
+                    opacity,
                     [x0, y0, x1 - x0, y1 - y0],
                 );
                 let start = self.instances.len() as u32;
@@ -1171,7 +1262,7 @@ impl Renderer {
             if state
                 .placements
                 .get(&id)
-                .is_some_and(|p| p.layer == Layer::Window && !p.hidden)
+                .is_some_and(|p| p.layer == Layer::Window && !p.hidden && !plain)
             {
                 let bar = BarCtx {
                     hover: self.bar_hover,
@@ -1190,7 +1281,7 @@ impl Renderer {
                 );
             }
 
-            if let Some(dim) = self.dims.get(&id) {
+            if let Some(dim) = self.dims.get(&id).filter(|_| !plain) {
                 let level = dim.level(now);
                 fading |= dim.moving(now);
                 if level > 0.0 {
@@ -1214,7 +1305,7 @@ impl Renderer {
             }
         }
 
-        let Some((ox, oy, dy, cursor_row_text)) = cursor_at.filter(|_| !state.busy) else {
+        let Some((ox, oy, dy, cursor_row_text)) = cursor_at.filter(|_| !state.busy && !plain) else {
             return fading;
         };
         let row = &state.grids[&cursor.grid].rows[cursor.row];
