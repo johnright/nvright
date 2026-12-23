@@ -30,8 +30,8 @@ That puts `nvright` on the `PATH` and in the Start menu. Or take the zip from
 `nvright.exe` anywhere. Neovim itself goes in your WSL distro, see
 [Requirements](#requirements).
 
-On Linux: `makepkg -si` in `pkg/arch` on Arch, or `cargo build --release`
-anywhere else.
+On Linux: the tarball from Releases, `makepkg -si` in `pkg/arch` on Arch, or
+`cargo build --release` anywhere else.
 
 ## Why
 
@@ -123,7 +123,7 @@ The longer story is [on my blog](https://johnright.github.io/posts/nvright-laten
 
 - Windows 10/11 with a Vulkan or DX12 GPU.
 - WSL with Neovim 0.12.5 or newer installed in the distro (tested with 0.12.6
-  and the 0.13 nightly). Without WSL it runs the `nvim.exe` on the `PATH`
+  and 0.13.0). Without WSL it runs the `nvim.exe` on the `PATH`
   instead, see [Without WSL](#without-wsl).
 - Linux: Wayland or X11, Vulkan or OpenGL, Neovim 0.12.5 or newer.
 - A Nerd Font if your config uses icons.
