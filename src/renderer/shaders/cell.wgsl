@@ -18,6 +18,7 @@ const KIND_DOTTED: u32 = 5u;
 const KIND_DASHED: u32 = 6u;
 const KIND_SHADOW: u32 = 7u;
 const KIND_ROUNDED: u32 = 8u;
+const KIND_RING: u32 = 9u;
 
 struct Instance {
     @location(0) pos: vec2<f32>,
@@ -114,6 +115,15 @@ fn shade(in: VertexOut) -> Shaded {
         let q = abs(in.uv - in.size / 2.0) - (in.size / 2.0 - vec2<f32>(r));
         let dist = length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - r;
         let a = clamp(0.5 - dist, 0.0, 1.0) * in.color.a;
+        out.color = vec4<f32>(fg * a, a);
+        out.weight = vec4<f32>(a);
+        return out;
+    }
+    if in.kind == KIND_RING {
+        let r = in.size.x / 2.0;
+        let stroke = clamp(r * 0.12, 1.5, 4.0);
+        let dist = abs(length(in.uv - in.size / 2.0) - (r - stroke / 2.0 - 0.5));
+        let a = clamp(stroke / 2.0 + 0.5 - dist, 0.0, 1.0) * in.color.a;
         out.color = vec4<f32>(fg * a, a);
         out.weight = vec4<f32>(a);
         return out;

@@ -17,6 +17,13 @@ fn key_option(name: &str) -> Option<usize> {
     KEYS.iter().position(|(n, _)| *n == name)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CursorEffect {
+    None,
+    Ripple,
+    Sparks,
+}
+
 #[derive(Debug, Clone)]
 pub struct Config {
     pub log_filter: String,
@@ -30,6 +37,7 @@ pub struct Config {
     pub latency: bool,
     pub cursor_animation_ms: u64,
     pub cursor_trail: f32,
+    pub cursor_effect: CursorEffect,
     pub scroll_animation_ms: u64,
     pub text_fade_ms: u64,
     pub float_animation_ms: u64,
@@ -113,6 +121,7 @@ impl Default for Config {
             latency: false,
             cursor_animation_ms: 60,
             cursor_trail: 0.4,
+            cursor_effect: CursorEffect::None,
             scroll_animation_ms: 120,
             text_fade_ms: 70,
             float_animation_ms: 100,
@@ -155,6 +164,8 @@ usage: nvright [options] [file...] [-- arguments for nvim]
   --latency               log the latency of every input (key → flush → frame)
   --cursor-animation <ms> cursor animation, 0 = off (default: 60)
   --cursor-trail <0-1>    cursor trail: how far the leading corners run ahead (default: 0.4)
+  --cursor-effect <name>  none | ripple | sparks, where the cursor lands after a jump
+                          (default: none)
   --scroll-animation <ms> scroll animation, 0 = off (default: 120)
   --text-fade <ms>        fade-in of newly typed characters, 0 = off (default: 70)
   --text-slide <ms>       slide of the text to the right when typing mid-line,
@@ -374,6 +385,11 @@ impl Config {
             },
             "cursor-animation" => self.cursor_animation_ms.to_string(),
             "cursor-trail" => self.cursor_trail.to_string(),
+            "cursor-effect" => match self.cursor_effect {
+                CursorEffect::None => "none".into(),
+                CursorEffect::Ripple => "ripple".into(),
+                CursorEffect::Sparks => "sparks".into(),
+            },
             "scroll-animation" => self.scroll_animation_ms.to_string(),
             "text-fade" => self.text_fade_ms.to_string(),
             "text-slide" => self.text_slide_ms.to_string(),
@@ -417,6 +433,7 @@ impl Config {
             "present-mode" => self.present_mode = d.present_mode,
             "cursor-animation" => self.cursor_animation_ms = d.cursor_animation_ms,
             "cursor-trail" => self.cursor_trail = d.cursor_trail,
+            "cursor-effect" => self.cursor_effect = d.cursor_effect,
             "scroll-animation" => self.scroll_animation_ms = d.scroll_animation_ms,
             "text-fade" => self.text_fade_ms = d.text_fade_ms,
             "text-slide" => self.text_slide_ms = d.text_slide_ms,
@@ -465,6 +482,14 @@ impl Config {
                         .filter(|s: &f32| *s > 0.0)
                         .with_context(|| format!("invalid size: {value}"))?,
                 )
+            }
+            "cursor-effect" => {
+                self.cursor_effect = match value {
+                    "none" => CursorEffect::None,
+                    "ripple" => CursorEffect::Ripple,
+                    "sparks" => CursorEffect::Sparks,
+                    other => bail!("invalid cursor-effect: {other}"),
+                }
             }
             "antialias" => {
                 self.antialias = match value {

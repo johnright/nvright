@@ -17,7 +17,7 @@ use anyhow::Result;
 use cosmic_text::FontSystem;
 use winit::window::Window;
 
-use crate::config::Config;
+use crate::config::{Config, CursorEffect};
 use crate::editor::{CellText, EditorState, GridChange, Layer, MAIN_GRID};
 use crate::kitty::{FitKey, Fitted};
 use crate::latency::FrameTimings;
@@ -31,7 +31,8 @@ use font::{FontRequest, Fonts};
 use gpu::{Frame, Gpu};
 use image_pipeline::{ImagePipeline, ImageQuad, ImageTexture};
 use pipeline::{
-    CellPipeline, CursorPipeline, Instance, KIND_ROUNDED, KIND_SHADOW, KIND_SOLID, Segment, pack_rgb,
+    CellPipeline, CursorPipeline, Instance, KIND_RING, KIND_ROUNDED, KIND_SHADOW, KIND_SOLID, Segment,
+    pack_rgb,
     pack_rgba,
 };
 
@@ -73,6 +74,10 @@ pub struct Renderer {
     cursor_text: std::ops::Range<u32>,
     ui_images: Vec<Instance>,
     mcursors: Vec<Instance>,
+    cursor_effect: CursorEffect,
+    landed: Option<[f32; 2]>,
+    effects: Vec<Effect>,
+    fx: Vec<Instance>,
     ui_range: std::ops::Range<u32>,
     scrolling: HashMap<GridId, Scrolling>,
     scroll_duration: Duration,
@@ -211,6 +216,10 @@ impl Renderer {
             cursor_text: 0..0,
             ui_images: Vec::new(),
             mcursors: Vec::new(),
+            cursor_effect: config.cursor_effect,
+            landed: None,
+            effects: Vec::new(),
+            fx: Vec::new(),
             ui_range: 0..0,
             scrolling: HashMap::new(),
             scroll_duration: Duration::from_millis(config.scroll_animation_ms),
@@ -455,6 +464,7 @@ impl Renderer {
         self.cursor_quad = None;
         self.cursor_text = 0..0;
         self.mcursors.clear();
+        self.fx.clear();
         self.process_changes(state, acquired);
         if !state.grids.is_empty() {
             self.background = state.hl.defaults().bg;
@@ -493,13 +503,16 @@ impl Renderer {
         self.slides
             .retain(|s| acquired.saturating_duration_since(s.since) < slide);
         let cursor_moving = self.assemble(&order, state, acquired);
+        let sparkling = self.push_effects(acquired);
         let ui_start = self.instances.len() as u32;
         self.instances.extend_from_slice(&self.ui_images);
         self.instances.extend_from_slice(&self.mcursors);
+        self.instances.extend_from_slice(&self.fx);
         self.ui_range = ui_start..self.instances.len() as u32;
         self.assemble_preview();
         self.animating = scrolling
             || cursor_moving
+            || sparkling
             || !self.fades.is_empty()
             || !self.slides.is_empty()
             || self.preview.animating
@@ -707,6 +720,7 @@ impl Renderer {
     pub fn apply_config(&mut self, config: &Config) {
         self.cursor_duration = Duration::from_millis(config.cursor_animation_ms);
         self.cursor_trail = config.cursor_trail;
+        self.cursor_effect = config.cursor_effect;
         self.scroll_duration = Duration::from_millis(config.scroll_animation_ms);
         self.floating_shadow = config.floating_shadow;
         self.backdrop = config.backdrop;
@@ -933,6 +947,47 @@ impl Renderer {
             Ok(()) => log::info!("snapshot: {}", path.display()),
             Err(err) => log::warn!("snapshot: {err:#}"),
         }
+    }
+
+    fn push_effects(&mut self, now: Instant) -> bool {
+        self.effects
+            .retain(|e| now.saturating_duration_since(e.since) < EFFECT);
+        let m = self.fonts.metrics;
+        for e in &self.effects {
+            let t = now.saturating_duration_since(e.since).as_secs_f32() / EFFECT.as_secs_f32();
+            let out = 1.0 - (1.0 - t).powi(3);
+            let alpha = |a: f32| pack_rgba(e.color, (a * (1.0 - t) * 255.0) as u8);
+            match self.cursor_effect {
+                CursorEffect::None => {}
+                CursorEffect::Ripple => {
+                    let r = m.height * (0.5 + 1.7 * out);
+                    self.fx.push(Instance {
+                        pos: [e.at[0] - r, e.at[1] - r],
+                        size: [2.0 * r, 2.0 * r],
+                        uv: [0.0; 2],
+                        color: alpha(0.6),
+                        kind: KIND_RING,
+                    });
+                }
+                CursorEffect::Sparks => {
+                    for i in 0..18 {
+                        let angle = noise(e.seed, i) * std::f32::consts::TAU;
+                        let reach = m.height * (0.8 + 2.4 * noise(e.seed, i + 100)) * out;
+                        let size = (m.width * 0.5 * (1.0 - 0.7 * t)).max(2.0);
+                        let x = e.at[0] + angle.cos() * reach;
+                        let y = e.at[1] + angle.sin() * reach + m.height * 1.2 * t * t;
+                        self.fx.push(Instance {
+                            pos: [x - size / 2.0, y - size / 2.0],
+                            size: [size, size],
+                            uv: [0.0; 2],
+                            color: alpha(0.9),
+                            kind: KIND_ROUNDED,
+                        });
+                    }
+                }
+            }
+        }
+        !self.effects.is_empty()
     }
 
     fn update_rows(&mut self, order: &[Placed], state: &EditorState) -> Result<(), AtlasFull> {
@@ -1338,6 +1393,18 @@ impl Renderer {
         };
         let snap = state.terminal_mode || state.terminal_mode != self.cursor_in_terminal;
         self.cursor_in_terminal = state.terminal_mode;
+        if let Some(from) = self.landed.replace([x, y])
+            && self.cursor_effect != CursorEffect::None
+            && !snap
+            && ((y - from[1]).abs() >= 2.0 * m.height || (x - from[0]).abs() >= 10.0 * m.width)
+        {
+            self.effects.push(Effect {
+                at: [x + w / 2.0, y + m.height / 2.0],
+                color: bg,
+                seed: self.frame as u32,
+                since: now,
+            });
+        }
         self.cursor.retarget(
             rect,
             [m.width, m.height],
@@ -1682,6 +1749,24 @@ fn push_scrollbar(
 }
 
 const DIM_FADE: f32 = 0.15;
+const EFFECT: Duration = Duration::from_millis(420);
+
+struct Effect {
+    at: [f32; 2],
+    color: u32,
+    seed: u32,
+    since: Instant,
+}
+
+fn noise(seed: u32, i: u32) -> f32 {
+    let mut x = seed.wrapping_mul(747796405) ^ i.wrapping_mul(2891336453);
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7feb352d);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x846ca68b);
+    x ^= x >> 16;
+    x as f32 / u32::MAX as f32
+}
 
 struct Dim {
     on: bool,

@@ -30,6 +30,7 @@ pub const OPTIONS: &[Opt] = &[
     opt("hinting", Kind::Choice(&["none", "full"]), true, "glyph hinting"),
     opt("cursor-animation", Kind::Number, true, "ms, 0 = off"),
     opt("cursor-trail", Kind::Number, true, "0-1"),
+    opt("cursor-effect", Kind::Choice(&["none", "ripple", "sparks"]), true, "where the cursor lands after a jump"),
     opt("scroll-animation", Kind::Number, true, "ms, 0 = off"),
     opt("text-fade", Kind::Number, true, "fade-in of typed text, ms"),
     opt("text-slide", Kind::Number, true, "text sliding right when typing mid-line, ms"),

@@ -47,7 +47,7 @@ Nothing here is a promise, and anything that makes typing slower or text worse w
 - [x] real fullscreen, no title bar and no taskbar
 - [x] the splits without the cursor dimmed a little
 - [x] the selected lines copied as an image
-- [ ] something to see where the cursor lands after a jump
+- [x] something to see where the cursor lands after a jump
 - [ ] the taskbar button flashing when a long terminal job ends in the background
 
 ## Maybe

@@ -83,6 +83,8 @@ The longer story is [on my blog](https://johnright.github.io/posts/nvright-laten
   ImageMagick needed. On Neovim 0.13, images from `vim.ui.img` show up too.
 - Neovim 0.13 multicursors are drawn as real cursors: bars in insert mode,
   hollow blocks in normal mode, in the cursor's color.
+  `cursor-effect` draws a ring or a few sparks where it lands after a
+  jump, off by default.
 - A scrollbar over the right edge of each window, shown while scrolling or
   under the mouse, with marks for search matches, diagnostics and gitsigns
   hunks. Drag it or click the track to jump.
@@ -178,6 +180,7 @@ Started from a WSL terminal, Neovim opens in the current folder of that distro.
 | `--hinting <none\|full>` | none | glyph hinting |
 | `--cursor-animation <ms>` | 60 | cursor animation, 0 = off |
 | `--cursor-trail <0-1>` | 0.4 | how far the leading corners run ahead |
+| `--cursor-effect <none\|ripple\|sparks>` | none | a ring or a few sparks where the cursor lands after a jump |
 | `--scroll-animation <ms>` | 120 | smooth scrolling, 0 = off |
 | `--text-fade <ms>` | 70 | fade-in of typed characters, 0 = off |
 | `--text-slide <ms>` | 0 | slide of the text after the cursor when typing mid-line |
