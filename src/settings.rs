@@ -28,6 +28,7 @@ pub const OPTIONS: &[Opt] = &[
     opt("font-size", Kind::Number, true, "points, empty = from guifont"),
     opt("font-weight", Kind::Number, true, "100-900"),
     opt("hinting", Kind::Choice(&["none", "full"]), true, "glyph hinting"),
+    opt("font-features", Kind::Text, true, "OpenType features, e.g. ss01 -calt"),
     opt("cursor-animation", Kind::Number, true, "ms, 0 = off"),
     opt("cursor-trail", Kind::Number, true, "0-1"),
     opt("cursor-effect", Kind::Choice(&["none", "ripple", "sparks"]), true, "where the cursor lands after a jump"),

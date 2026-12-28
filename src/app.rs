@@ -426,7 +426,7 @@ impl App {
             renderer.apply_config(&self.config);
         }
         match name {
-            "font" | "font-size" | "font-weight" | "hinting" => self.refresh_font(),
+            "font" | "font-size" | "font-weight" | "hinting" | "font-features" => self.refresh_font(),
             "background-image" => {
                 if let Some(renderer) = &mut self.renderer {
                     renderer.clear_wallpaper();
@@ -1569,6 +1569,7 @@ fn font_request(config: &Config, state: &EditorState, zoom: f32) -> FontRequest 
             .or(guifont.weight)
             .unwrap_or(defaults.weight),
         hinting: config.hinting,
+        features: crate::renderer::font::parse_features(&config.font_features).unwrap_or_default(),
     }
 }
 

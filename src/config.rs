@@ -33,6 +33,7 @@ pub struct Config {
     pub font_size: Option<f32>,
     pub antialias: Antialias,
     pub font_weight: Option<u16>,
+    pub font_features: String,
     pub hinting: bool,
     pub latency: bool,
     pub cursor_animation_ms: u64,
@@ -117,6 +118,7 @@ impl Default for Config {
             font_size: None,
             antialias: Antialias::Subpixel,
             font_weight: None,
+            font_features: String::new(),
             hinting: false,
             latency: false,
             cursor_animation_ms: 60,
@@ -161,6 +163,7 @@ usage: nvright [options] [file...] [-- arguments for nvim]
   --antialias <mode>      subpixel | grayscale (default: subpixel, if ClearType is on)
   --font-weight <weight>  text weight, 100-900 (default: from 'guifont' :wNNN, then 400)
   --hinting <mode>        none | full (default: none)
+  --font-features <list>  OpenType features, e.g. \"ss01 cv05 -calt zero\"
   --latency               log the latency of every input (key → flush → frame)
   --cursor-animation <ms> cursor animation, 0 = off (default: 60)
   --cursor-trail <0-1>    cursor trail: how far the leading corners run ahead (default: 0.4)
@@ -370,6 +373,7 @@ impl Config {
             "font" => opt(&self.font),
             "font-size" => num(self.font_size),
             "font-weight" => self.font_weight.map(|w| w.to_string()).unwrap_or_default(),
+            "font-features" => self.font_features.clone(),
             "hinting" => if self.hinting { "full" } else { "none" }.into(),
             "antialias" => match self.antialias {
                 Antialias::Subpixel => "subpixel".into(),
@@ -428,6 +432,7 @@ impl Config {
             "font" => self.font = d.font,
             "font-size" => self.font_size = d.font_size,
             "font-weight" => self.font_weight = d.font_weight,
+            "font-features" => self.font_features = d.font_features,
             "hinting" => self.hinting = d.hinting,
             "antialias" => self.antialias = d.antialias,
             "present-mode" => self.present_mode = d.present_mode,
@@ -499,6 +504,10 @@ impl Config {
                 }
             }
             "font-weight" => self.font_weight = Some(parse_weight(value)?),
+            "font-features" => {
+                crate::renderer::font::parse_features(value).map_err(anyhow::Error::msg)?;
+                self.font_features = value.trim().to_string();
+            }
             "hinting" => {
                 self.hinting = match value {
                     "full" => true,

@@ -39,7 +39,7 @@ Nothing here is a promise, and anything that makes typing slower or text worse w
 - [ ] "Open with nvright" in the Explorer menus of files and folders (`nvright --register`)
 - [ ] a notification when a newer release is out
 - [ ] IME candidate window and emoji panel at the cursor
-- [ ] OpenType font features: stylistic sets, character variants, ligatures off
+- [x] OpenType font features: stylistic sets, character variants, ligatures off
 - [ ] title bar in the colorscheme's colors
 - [x] `background` following the Windows light/dark mode
 - [ ] LSP and other progress on the taskbar button, red dot for errors

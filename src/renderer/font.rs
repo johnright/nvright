@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use cosmic_text::fontdb::{Family, Query, Stretch, Style, Weight};
 use cosmic_text::{
-    Attrs, Buffer, CacheKey, CacheKeyFlags, FontSystem, Metrics, Shaping, SwashCache, Wrap,
+    Attrs, Buffer, CacheKey, CacheKeyFlags, FeatureTag, FontFeatures, FontSystem, Metrics,
+    Shaping, SwashCache, Wrap,
 };
 
 const FALLBACK_FAMILIES: &[&str] = &["Cascadia Mono", "Consolas"];
@@ -48,6 +49,7 @@ pub struct FontRequest {
     pub linespace: f32,
     pub weight: u16,
     pub hinting: bool,
+    pub features: Vec<([u8; 4], u32)>,
 }
 
 impl Default for FontRequest {
@@ -58,6 +60,7 @@ impl Default for FontRequest {
             linespace: 0.0,
             weight: 400,
             hinting: false,
+            features: Vec::new(),
         }
     }
 }
@@ -91,6 +94,27 @@ impl FontRequest {
     }
 }
 
+pub fn parse_features(text: &str) -> Result<Vec<([u8; 4], u32)>, String> {
+    let mut out = Vec::new();
+    for item in text.split([' ', ',']).filter(|s| !s.is_empty()) {
+        let (name, value) = if let Some(n) = item.strip_prefix('-') {
+            (n, 0)
+        } else if let Some((n, v)) = item.split_once('=') {
+            (n, v.parse().map_err(|_| format!("bad value in {item}"))?)
+        } else {
+            (item.strip_prefix('+').unwrap_or(item), 1)
+        };
+        let tag: [u8; 4] = name
+            .as_bytes()
+            .try_into()
+            .ok()
+            .filter(|t: &[u8; 4]| t.iter().all(u8::is_ascii_alphanumeric))
+            .ok_or_else(|| format!("not an OpenType feature: {item}"))?;
+        out.push((tag, value));
+    }
+    Ok(out)
+}
+
 #[derive(Debug, Default, PartialEq)]
 pub struct GuiFont {
     pub families: Vec<String>,
@@ -105,6 +129,7 @@ pub struct Fonts {
     size_px: f32,
     weight: u16,
     hinting: bool,
+    features: FontFeatures,
     pub metrics: CellMetrics,
     buffer: Buffer,
     shape_cache: HashMap<Box<str>, Arc<[ShapedGlyph]>>,
@@ -121,6 +146,7 @@ impl Fonts {
             size_px: 0.0,
             weight: 400,
             hinting: false,
+            features: FontFeatures::new(),
             metrics: CellMetrics {
                 width: 1.0,
                 height: 1.0,
@@ -150,6 +176,10 @@ impl Fonts {
         self.family = self.resolve_family(&request.families);
         self.weight = request.weight.clamp(100, 900);
         self.hinting = request.hinting;
+        self.features = FontFeatures::new();
+        for (tag, value) in &request.features {
+            self.features.set(FeatureTag::new(tag), *value);
+        }
         self.size_px = (request.size_pt * 96.0 / 72.0 * scale as f32).max(1.0);
         self.metrics = self.compute_metrics(request.linespace * scale as f32);
         self.buffer
@@ -270,7 +300,8 @@ impl Fonts {
                 Style::Italic
             } else {
                 Style::Normal
-            });
+            })
+            .font_features(self.features.clone());
         self.buffer.set_text(text, &attrs, Shaping::Advanced, None);
         self.buffer.shape_until_scroll(&mut self.system, false);
 
@@ -320,5 +351,16 @@ mod tests {
         assert_eq!(g.families, ["JetBrains Mono", "Consolas"]);
         assert_eq!((g.size, g.weight), (None, Some(500)));
         assert_eq!(FontRequest::parse_guifont(""), GuiFont::default());
+    }
+
+    #[test]
+    fn parses_features() {
+        assert_eq!(
+            parse_features("ss01 -calt, cv05=2 +zero").unwrap(),
+            [(*b"ss01", 1), (*b"calt", 0), (*b"cv05", 2), (*b"zero", 1)]
+        );
+        assert!(parse_features("").unwrap().is_empty());
+        assert!(parse_features("liga5").is_err());
+        assert!(parse_features("cv01=x").is_err());
     }
 }

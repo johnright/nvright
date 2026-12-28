@@ -57,7 +57,8 @@ The longer story is [on my blog](https://johnright.github.io/posts/nvright-laten
 - Text: DirectWrite + ClearType subpixel AA, gamma/contrast correction in
   the shader via dual-source blending. Ligatures are shaped per segment but
   stay anchored to the grid. Font weight and size come from `guifont` (Neovide
-  syntax). Color emoji.
+  syntax). OpenType features with `font-features`: stylistic sets, character
+  variants, ligatures off. Color emoji.
 - Redraws only on Neovim `flush`, or during animations, paced to
   the monitor refresh with `DwmFlush`. Mailbox presentation, per-row instance
   caching, nothing done on idle frames.
@@ -178,6 +179,7 @@ Started from a WSL terminal, Neovim opens in the current folder of that distro.
 | `--font-weight <100-900>` | from `guifont` (`:w500`), then 400 | text weight |
 | `--antialias <subpixel\|grayscale>` | subpixel if ClearType is on | text antialiasing |
 | `--hinting <none\|full>` | none | glyph hinting |
+| `--font-features <list>` | | OpenType features: `ss01 cv05 zero` turns them on, `-calt` off, `cv01=2` picks a variant |
 | `--cursor-animation <ms>` | 60 | cursor animation, 0 = off |
 | `--cursor-trail <0-1>` | 0.4 | how far the leading corners run ahead |
 | `--cursor-effect <none\|ripple\|sparks>` | none | a ring or a few sparks where the cursor lands after a jump |
@@ -222,6 +224,7 @@ Every option can also go in `%APPDATA%\nvright\config.toml`
 font = "FiraCode Nerd Font"
 font-size = 13.5
 font-weight = 500
+font-features = "ss02 zero"
 text-fade = 120
 text-slide = 120
 # args = ["-u", "~/.config/nvim/minimal.lua"]
