@@ -397,9 +397,10 @@ impl App {
 
     fn set_option(&mut self, name: &str, value: &str, distro: &str) -> Result<String> {
         let opt = crate::settings::find(name).with_context(|| format!("unknown option {name}"))?;
+        let value = crate::settings::clean_value(name, value);
         let value = match opt.kind {
-            crate::settings::Kind::Path => crate::settings::windows_path(distro, value),
-            _ => value.to_string(),
+            crate::settings::Kind::Path => crate::settings::windows_path(distro, &value),
+            _ => value,
         };
         if opt.kind == crate::settings::Kind::Path
             && !value.is_empty()

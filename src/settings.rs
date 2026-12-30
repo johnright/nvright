@@ -71,6 +71,22 @@ pub const OPTIONS: &[Opt] = &[
     opt("nvim", Kind::Text, false, "nvim to run, e.g. a nightly build"),
 ];
 
+pub fn clean_value(name: &str, value: &str) -> String {
+    let mut v = value.trim();
+    if let Some(rest) = v.strip_prefix(name)
+        && let Some(rest) = rest.trim_start().strip_prefix('=')
+    {
+        v = rest.trim();
+    }
+    for q in ['\'', '"'] {
+        if v.len() >= 2 && v.starts_with(q) && v.ends_with(q) {
+            v = &v[1..v.len() - 1];
+            break;
+        }
+    }
+    v.to_string()
+}
+
 pub fn find(name: &str) -> Option<&'static Opt> {
     OPTIONS.iter().find(|o| o.name == name)
 }
@@ -271,6 +287,16 @@ mod tests {
         assert_eq!(windows_path("arch", "/home/me/a.png"), r"\\wsl.localhost\arch\home\me\a.png");
         assert_eq!(windows_path("arch", r"D:\x.png"), r"D:\x.png");
         assert_eq!(windows_path("", "/home/me/a.png"), "/home/me/a.png");
+    }
+
+    #[test]
+    fn clean_value_strips_toml_syntax() {
+        assert_eq!(clean_value("nvim", "nvim='/home/me/nvim13'"), "/home/me/nvim13");
+        assert_eq!(clean_value("nvim", " nvim = \"/x y\" "), "/x y");
+        assert_eq!(clean_value("nvim", "/opt/nvim"), "/opt/nvim");
+        assert_eq!(clean_value("font", "'Fira Code'"), "Fira Code");
+        assert_eq!(clean_value("shell", "nvim=/x"), "nvim=/x");
+        assert_eq!(clean_value("text-fade", "'"), "'");
     }
 
     #[test]
